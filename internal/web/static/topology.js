@@ -921,6 +921,16 @@
     trash: ["vm", "gpu", "node"]
   };
 
+  // VIEWS are the views of the editor. VIEW_KEY keeps the last one in the browser.
+  var VIEWS = ["canvas", "json", "entities"];
+  var VIEW_KEY = "gmrg.topology.view";
+
+  function savedView() {
+    var v = null;
+    try { v = localStorage.getItem(VIEW_KEY); } catch (e) { /* storage may be blocked */ }
+    return VIEWS.indexOf(v) >= 0 ? v : "canvas";
+  }
+
   var S = {
     root: null,
     els: {},
@@ -929,7 +939,7 @@
     baseline: "",
     fromServer: new WeakSet(),
     sel: null,
-    view: "canvas",
+    view: savedView(),
     problems: [],
     rev: 0,
     fillTimer: null,
@@ -1476,11 +1486,12 @@
     left.appendChild(b = btn(tr("reset"), "", reset));
     b.disabled = !ready;
     var views = el("div", "tp-views", null, { role: "group" });
-    ["canvas", "json", "entities"].forEach(function (v) {
+    VIEWS.forEach(function (v) {
       var vb = btn(tr("view_" + v), "tp-view" + (S.view === v ? " tp-on" : ""), function () {
         if (S.view === v) return;
         closeMenu(false);
         S.view = v;
+        try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* storage may be blocked */ }
         S.jsonEdited = false;
         S.jsonError = "";
         renderToolbar();

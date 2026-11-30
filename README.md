@@ -268,7 +268,8 @@ go run ./cmd/give-me-real-gpu -data ./data -ui-listen 127.0.0.1:15080
 
 The settings UI is served on `-ui-listen` (default `:15080`) under `/ui/`. It is in English and Korean.
 The top bar has a language select and a light/dark theme switch. On the first visit the language follows the browser
-and the theme is dark; what you pick is remembered in the browser.
+and the theme is dark; what you pick is remembered in the browser. So are the last tab and the Topology view
+(Editor, JSON, Entity IDs): opened without a `#tab` in the URL, the page comes back to them.
 
 | Tab | What it does |
 |-----|--------------|

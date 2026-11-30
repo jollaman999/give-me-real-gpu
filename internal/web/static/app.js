@@ -5,6 +5,8 @@
 (function (root) {
   var LANGS = ["en", "ko"];
   var LANG_KEY = "gmrg.lang";
+  // TAB_KEY keeps the last tab, opened again when the URL has no #tab.
+  var TAB_KEY = "gmrg.tab";
   var STATUS_EVERY_MS = 5000;
 
   // pickLanguage returns "ko" when a Korean entry comes before any English entry in the
@@ -360,6 +362,7 @@
     panels.forEach(function (p) { if (p.getAttribute("data-panel") === name) known = true; });
     if (!known) name = "status";
     state.tab = name;
+    try { localStorage.setItem(TAB_KEY, name); } catch (e) { /* storage may be blocked */ }
     panels.forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== name; });
     document.querySelectorAll(".tab").forEach(function (a) {
       var on = a.getAttribute("data-tab") === name;
@@ -373,7 +376,11 @@
   }
 
   function route() {
-    showTab((location.hash || "#status").slice(1));
+    var name = location.hash.slice(1);
+    if (!name) {
+      try { name = localStorage.getItem(TAB_KEY) || ""; } catch (e) { /* storage may be blocked */ }
+    }
+    showTab(name || "status");
   }
 
   // ---- status ----
