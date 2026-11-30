@@ -418,6 +418,33 @@
     return { changed: true, mode: mode, removed: refitGPU(topo, cat, gp, old, mode) };
   }
 
+  // convertNodeGPUs puts every GPU of node h whose model runs in mode in that type, fitting the VMs as convertGPU
+  // does, and makes mode the type new GPUs of the node get. A GPU whose model does not run in mode keeps its type:
+  // each GPU gets its type written on it, so none follows the node's new default unseen. It answers changed, the
+  // indexes of the GPUs it changed and of those that kept their type, and the names of the deleted VMs.
+  function convertNodeGPUs(topo, cat, h, mode) {
+    var n = arr(topo && topo.hypervisors)[h];
+    if (!n || MODES.indexOf(mode) < 0) return { changed: false, converted: [], kept: [], removed: [] };
+    var changed = n.mode !== mode, converted = [], removed = [], kept = [];
+    arr(n.gpus).forEach(function (gp, g) {
+      if (!gp) return;
+      var cur = gpuMode(n, gp);
+      if (cur !== mode && arr((modelOf(cat, gp.model_name) || {}).modes).indexOf(mode) < 0) {
+        kept.push(gp.index);
+        return;
+      }
+      var r = convertGPU(topo, cat, h, g, mode);
+      if (r.changed) {
+        changed = true;
+        converted.push(gp.index);
+      }
+      removed = removed.concat(r.removed);
+    });
+    arr(n.gpus).forEach(function (gp) { if (gp && !gp.mode) gp.mode = gpuMode(n, gp); });
+    n.mode = mode;
+    return { changed: changed, converted: converted, kept: kept, removed: removed };
+  }
+
   // refitGPU puts GPU gp, of type old until now, in type mode and fits its VMs to it as convertGPU says. A vGPU
   // profile it already has stays. It answers the names of the VMs that did not fit and were deleted.
   function refitGPU(topo, cat, gp, old, mode) {
@@ -653,6 +680,7 @@
     newGPU: newGPU,
     convertGPU: convertGPU,
     changeGPUModel: changeGPUModel,
+    convertNodeGPUs: convertNodeGPUs,
     acceptVM: acceptVM,
     mapProblems: mapProblems,
     markTree: markTree,
@@ -733,12 +761,18 @@
       f_project_name: "Project name",
       f_user_name: "User name",
       f_hostname: "Host name",
-      f_mode: "Default type",
-      f_mode_hint: "The type new GPUs get. Change it per GPU in the GPU properties.",
+      f_mode: "Default type for new GPUs",
+      f_mode_hint: "The type a GPU added to this node gets. Change all GPUs of the node at once from its right-click menu, which changes this too.",
       f_gpu_mode: "Type",
       f_gpu_mode_hint: "Changing it keeps the VMs and fits them to the new type. VMs that do not fit are deleted.",
       f_model_hint: "Changing it keeps the VMs and fits them to the new model, in the same type when the model has it. VMs that do not fit are deleted.",
       mode_removed: "Changed GPU {gpu} to {mode} and deleted {n} VM(s): {names}",
+      node_mode_done: "Changed {n} GPU(s) of {node} to {mode}.",
+      node_mode_default: "New GPUs on {node} now get {mode}.",
+      node_mode_kept: "GPU {gpus} kept their type: the model does not run in {mode}.",
+      node_mode_removed: "Deleted {n} VM(s): {names}",
+      node_mode_all: "Change type of all GPUs",
+      node_mode_note: "{n} GPU(s) stay",
       vgpu_removed: "Changed GPU instance {gi} to {vgpu} and deleted {n} VM(s): {names}",
       vgpu_option: "{name} · {gb} GB · {n} VMs",
       vgpu_option_one: "{name} · {gb} GB · 1 VM",
@@ -869,12 +903,18 @@
       f_project_name: "프로젝트 이름",
       f_user_name: "사용자 이름",
       f_hostname: "호스트 이름",
-      f_mode: "기본 유형",
-      f_mode_hint: "새 GPU 가 쓰는 유형. GPU 마다 GPU 속성에서 바꿀 수 있습니다.",
+      f_mode: "새 GPU 기본 유형",
+      f_mode_hint: "이 노드에 넣는 GPU 가 받는 유형. 노드 우클릭 메뉴의 GPU 유형 일괄 변경으로 GPU 를 한 번에 바꾸면 이 값도 같이 바뀝니다.",
       f_gpu_mode: "유형",
       f_gpu_mode_hint: "바꾸면 VM 은 남기고 새 유형에 맞게 고칩니다. 자리가 모자라면 넘치는 VM 은 지웁니다.",
       f_model_hint: "바꾸면 VM 은 남기고 새 모델에 맞게 고칩니다. 새 모델이 지금 유형을 쓰면 유형도 그대로입니다. 자리가 모자라면 넘치는 VM 은 지웁니다.",
       mode_removed: "GPU {gpu} 유형을 {mode}(으)로 바꾸면서 VM {n}개를 지웠습니다: {names}",
+      node_mode_done: "{node} 의 GPU {n}개를 {mode}(으)로 바꿨습니다.",
+      node_mode_default: "{node} 에 새로 넣는 GPU 는 이제 {mode} 를 받습니다.",
+      node_mode_kept: "GPU {gpus} 은(는) 모델이 {mode} 를 쓰지 못해 그대로 둡니다.",
+      node_mode_removed: "VM {n}개를 지웠습니다: {names}",
+      node_mode_all: "GPU 유형 일괄 변경",
+      node_mode_note: "GPU {n}개는 그대로",
       vgpu_removed: "GPU 인스턴스 {gi} 의 vGPU 를 {vgpu}(으)로 바꾸면서 VM {n}개를 지웠습니다: {names}",
       vgpu_option: "{name} · {gb}GB · VM {n}대",
       vgpu_option_one: "{name} · {gb}GB · VM 1대",
@@ -1284,6 +1324,22 @@
     if (r.removed.length) {
       toast(tr("model_removed", { gpu: gp.index, model: shortModel(model), mode: modeLabel(r.mode), n: r.removed.length, names: r.removed.join(", ") }), "warn");
     }
+  }
+
+  // changeNodeMode changes every GPU of node h that can to type mode and says what it deleted or left alone.
+  function changeNodeMode(h, mode) {
+    var n = node(h);
+    if (!n) return;
+    var r = convertNodeGPUs(S.topo, S.catalog, h, mode);
+    if (!r.changed) return;
+    S.sel = { kind: "node", h: h };
+    changed();
+    var msg = [r.converted.length ?
+      tr("node_mode_done", { node: n.hostname || "?", n: r.converted.length, mode: modeLabel(mode) }) :
+      tr("node_mode_default", { node: n.hostname || "?", mode: modeLabel(mode) })];
+    if (r.kept.length) msg.push(tr("node_mode_kept", { gpus: r.kept.join(", "), mode: modeLabel(mode) }));
+    if (r.removed.length) msg.push(tr("node_mode_removed", { n: r.removed.length, names: r.removed.join(", ") }));
+    toast(msg.join(" "), r.kept.length || r.removed.length ? "warn" : "ok");
   }
 
   // ---- drag and drop ----
@@ -2314,6 +2370,19 @@
     var n = node(s.h);
     if (s.kind === "node") {
       items.push({ label: n.hostname || "?", title: true });
+      items.push({ label: tr("node_mode_all") });
+      var all = nodeModes(n);
+      MODES.forEach(function (x) {
+        var stay = arr(n.gpus).filter(function (gp) {
+          return gp && gpuMode(n, gp) !== x && arr((modelOf(S.catalog, gp.model_name) || {}).modes).indexOf(x) < 0;
+        }).length;
+        items.push({
+          text: modeLabel(x), indent: true, radio: true, checked: all.length === 1 && all[0] === x, mode: x,
+          note: stay ? tr("node_mode_note", { n: stay }) : "",
+          run: function () { changeNodeMode(s.h, x); }
+        });
+      });
+      items.push({ sep: true });
       items.push({ label: tr("add_gpu") });
       items = items.concat(gpuAddItems(s.h));
       items.push({ sep: true });

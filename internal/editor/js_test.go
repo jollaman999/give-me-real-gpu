@@ -676,3 +676,63 @@ func TestTopologyJSChangeModel(t *testing.T) {
 		}
 	}
 }
+
+// jsNodeModeScript checks changing the type of all GPUs of a node: GPUs whose model runs in the type change and
+// fit their VMs, the others keep their type written on them, and the node's default type for new GPUs follows.
+const jsNodeModeScript = `
+const h = require(process.argv[2]);
+const cat = JSON.parse(process.argv[3]);
+const topo = JSON.parse(process.argv[4]);
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const out = {};
+const view = (t, hi, r) => {
+  const n = t.hypervisors[hi];
+  return {
+    changed: r.changed, converted: r.converted, removed: r.removed.length, kept: r.kept, node: n.mode,
+    gpus: n.gpus.map(g => [g.mode || "", h.gpuMode(n, g), g.vms.length].join(" ")),
+  };
+};
+// emu-vgpu-01: four A10 vGPU GPUs to passthrough. Each keeps its first VM.
+let t = copy(topo);
+out.vgpuToPT = view(t, 0, h.convertNodeGPUs(t, cat, 0, "PASSTHROUGH"));
+out.again = h.convertNodeGPUs(t, cat, 0, "PASSTHROUGH").changed;
+// emu-mig-01: A100s do not run in vGPU, so they stay MIG with their VMs; only the default for new GPUs changes.
+t = copy(topo);
+out.migToVGPU = view(t, 2, h.convertNodeGPUs(t, cat, 2, "VGPU"));
+// A node with an A10 and an A100 to MIG: the A10 stays vGPU, the A100 becomes MIG.
+t = {flavors: [], hypervisors: [{hostname: "n", mode: "VGPU", gpus: [
+  {index: 0, model_name: "NVIDIA A10", vms: []},
+  {index: 1, model_name: "NVIDIA A100-SXM4-80GB", mode: "PASSTHROUGH", vms: []}]}]};
+out.mixed = view(t, 0, h.convertNodeGPUs(t, cat, 0, "MIG"));
+// A node without GPUs: only the default changes. An unknown type changes nothing.
+t = {flavors: [], hypervisors: [{hostname: "e", mode: "VGPU", gpus: []}]};
+out.empty = view(t, 0, h.convertNodeGPUs(t, cat, 0, "MIG"));
+out.unknown = h.convertNodeGPUs(t, cat, 0, "NOPE").changed;
+console.log(JSON.stringify(out));
+`
+
+func TestTopologyJSNodeMode(t *testing.T) {
+	got := runTopologyJS(t, jsNodeModeScript)
+	want := map[string]any{
+		"vgpuToPT": map[string]any{
+			"changed": true, "converted": []any{0.0, 1.0, 2.0, 3.0}, "removed": 10.0, "kept": []any{}, "node": "PASSTHROUGH",
+			"gpus": []any{"PASSTHROUGH PASSTHROUGH 1", "PASSTHROUGH PASSTHROUGH 1", "PASSTHROUGH PASSTHROUGH 1", "PASSTHROUGH PASSTHROUGH 0"},
+		},
+		"again": false,
+		"migToVGPU": map[string]any{
+			"changed": true, "converted": []any{}, "removed": 0.0, "kept": []any{0.0, 1.0, 2.0, 3.0}, "node": "VGPU",
+			"gpus": []any{"MIG MIG 5", "MIG MIG 2", "MIG MIG 2", "MIG MIG 1"},
+		},
+		"mixed": map[string]any{
+			"changed": true, "converted": []any{1.0}, "removed": 0.0, "kept": []any{0.0}, "node": "MIG",
+			"gpus": []any{"VGPU VGPU 0", "MIG MIG 0"},
+		},
+		"empty":   map[string]any{"changed": true, "converted": []any{}, "removed": 0.0, "kept": []any{}, "node": "MIG", "gpus": []any{}},
+		"unknown": false,
+	}
+	for k, w := range want {
+		if !reflect.DeepEqual(got[k], w) {
+			t.Errorf("%s = %#v, want %#v", k, got[k], w)
+		}
+	}
+}
