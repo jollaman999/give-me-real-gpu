@@ -2,6 +2,7 @@ package editor
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -589,6 +590,89 @@ func TestTopologyJSAddGPUAndLimits(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("RTX PRO 6000 missing from the Add GPU choices of the %s node", nodeMode)
+		}
+	}
+}
+
+// jsChangeModelScript checks changing the model of a GPU: what of the GPU stays, the type it gets and the VMs that
+// are fitted to the new model or deleted.
+const jsChangeModelScript = `
+const h = require(process.argv[2]);
+const cat = JSON.parse(process.argv[3]);
+const topo = JSON.parse(process.argv[4]);
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const out = {};
+const view = (t, r) => {
+  const n = t.hypervisors[0], g = n.gpus[0];
+  return {
+    changed: r.changed, mode: r.mode || null, removed: r.removed, model: g.model_name, eff: h.gpuMode(n, g),
+    kept: [g.index === topo.hypervisors[0].gpus[0].index, g.uuid === topo.hypervisors[0].gpus[0].uuid, g.bus_id === topo.hypervisors[0].gpus[0].bus_id],
+    left: ["device_id", "memory_mib", "vbios", "arch"].filter(k => g[k] !== undefined),
+    profile: g.profile ? g.profile.name : null,
+    mig: g.mig_instances ? g.mig_instances.map(mi => mi.profile) : null,
+    vms: g.vms.map(v => [v.name, v.mode, v.mig_gpu_instance_id >= 0, v.flavor_id].join(" ")),
+  };
+};
+// GPU 0 of the first node: an A10 with six vGPU VMs.
+out.start = topo.hypervisors[0].gpus[0].vms.length + " " + topo.hypervisors[0].gpus[0].model_name;
+// To a T4 the type stays vGPU and the GPU gets the T4's first profile; VMs past its maximum go.
+let t = copy(topo);
+out.toT4 = view(t, h.changeGPUModel(t, cat, 0, 0, "Tesla T4"));
+// An A100 has no vGPU and the node's default type is vGPU: it becomes MIG, one smallest instance per VM.
+t = copy(topo);
+out.toA100 = view(t, h.changeGPUModel(t, cat, 0, 0, "NVIDIA A100-SXM4-80GB"));
+// A picked type wins: passthrough keeps the first VM.
+t = copy(topo);
+out.toA100PT = view(t, h.changeGPUModel(t, cat, 0, 0, "NVIDIA A100-SXM4-80GB", "PASSTHROUGH"));
+// A type the model does not run in is ignored, the GPU's own type is kept when the model has it.
+t = copy(topo);
+out.badWant = view(t, h.changeGPUModel(t, cat, 0, 0, "Tesla T4", "MIG"));
+// The same model or an unknown one changes nothing.
+t = copy(topo);
+out.same = h.changeGPUModel(t, cat, 0, 0, "NVIDIA A10");
+out.unknown = h.changeGPUModel(t, cat, 0, 0, "no such model");
+out.untouched = JSON.stringify(t) === JSON.stringify(topo);
+console.log(JSON.stringify(out));
+`
+
+func TestTopologyJSChangeModel(t *testing.T) {
+	got := runTopologyJS(t, jsChangeModelScript)
+	vms := func(mode string, mig bool, names ...int) []any {
+		var out []any
+		for _, n := range names {
+			out = append(out, fmt.Sprintf("emu-vgpu01-g0-%d %s %t ", n, mode, mig))
+		}
+		return out
+	}
+	kept := []any{true, true, true}
+	toT4 := map[string]any{
+		"changed": true, "mode": "VGPU", "removed": []any{"emu-vgpu01-g0-5", "emu-vgpu01-g0-6"},
+		"model": "Tesla T4", "eff": "VGPU", "kept": kept, "left": []any{},
+		"profile": "GRID T4-4Q", "mig": nil, "vms": vms("VGPU", false, 1, 2, 3, 4),
+	}
+	want := map[string]any{
+		"start": "6 NVIDIA A10",
+		"toT4":  toT4,
+		"toA100": map[string]any{
+			"changed": true, "mode": "MIG", "removed": []any{},
+			"model": "NVIDIA A100-SXM4-80GB", "eff": "MIG", "kept": kept, "left": []any{},
+			"profile": nil, "mig": []any{"1g.10gb", "1g.10gb", "1g.10gb", "1g.10gb", "1g.10gb", "1g.10gb"},
+			"vms": vms("MIG", true, 1, 2, 3, 4, 5, 6),
+		},
+		"toA100PT": map[string]any{
+			"changed": true, "mode": "PASSTHROUGH",
+			"removed": []any{"emu-vgpu01-g0-2", "emu-vgpu01-g0-3", "emu-vgpu01-g0-4", "emu-vgpu01-g0-5", "emu-vgpu01-g0-6"},
+			"model":   "NVIDIA A100-SXM4-80GB", "eff": "PASSTHROUGH", "kept": kept, "left": []any{},
+			"profile": nil, "mig": nil, "vms": vms("PASSTHROUGH", false, 1),
+		},
+		"badWant":   toT4,
+		"same":      map[string]any{"changed": false, "removed": []any{}},
+		"unknown":   map[string]any{"changed": false, "removed": []any{}},
+		"untouched": true,
+	}
+	for k, w := range want {
+		if !reflect.DeepEqual(got[k], w) {
+			t.Errorf("%s = %#v, want %#v", k, got[k], w)
 		}
 	}
 }

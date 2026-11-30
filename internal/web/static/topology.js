@@ -399,6 +399,25 @@
     return { changed: true, removed: refitGPU(topo, cat, gp, old, mode) };
   }
 
+  // changeGPUModel puts a GPU of model in place of GPU (h, g). Its index, uuid and bus address stay. What came from
+  // the old model is emptied so Fill takes the new model's: device id, memory, vbios, arch, the vGPU profile and the
+  // MIG instances. The type is want when the model runs in it, else the GPU's type when the model runs in that, else
+  // the type a new GPU of the model gets on the node. The VMs stay and are fitted to the new model as convertGPU fits
+  // them to a type. It answers changed, the type and the names of the VMs that did not fit and were deleted.
+  function changeGPUModel(topo, cat, h, g, model, want) {
+    var n = arr(topo && topo.hypervisors)[h];
+    var gp = n ? arr(n.gpus)[g] : null;
+    var m = modelOf(cat, model);
+    if (!gp || !m || gp.model_name === m.name) return { changed: false, removed: [] };
+    var old = gpuMode(n, gp);
+    var modes = arr(m.modes);
+    var mode = modes.indexOf(want) >= 0 ? want : modes.indexOf(old) >= 0 ? old : newGPUMode(n, m);
+    if (!mode) return { changed: false, removed: [] };
+    gp.model_name = m.name;
+    ["device_id", "memory_mib", "vbios", "arch", "profile", "mig_instances"].forEach(function (k) { delete gp[k]; });
+    return { changed: true, mode: mode, removed: refitGPU(topo, cat, gp, old, mode) };
+  }
+
   // refitGPU puts GPU gp, of type old until now, in type mode and fits its VMs to it as convertGPU says. A vGPU
   // profile it already has stays. It answers the names of the VMs that did not fit and were deleted.
   function refitGPU(topo, cat, gp, old, mode) {
@@ -633,6 +652,7 @@
     acceptGPU: acceptGPU,
     newGPU: newGPU,
     convertGPU: convertGPU,
+    changeGPUModel: changeGPUModel,
     acceptVM: acceptVM,
     mapProblems: mapProblems,
     markTree: markTree,
@@ -717,6 +737,7 @@
       f_mode_hint: "The type new GPUs get. Change it per GPU in the GPU properties.",
       f_gpu_mode: "Type",
       f_gpu_mode_hint: "Changing it keeps the VMs and fits them to the new type. VMs that do not fit are deleted.",
+      f_model_hint: "Changing it keeps the VMs and fits them to the new model, in the same type when the model has it. VMs that do not fit are deleted.",
       mode_removed: "Changed GPU {gpu} to {mode} and deleted {n} VM(s): {names}",
       vgpu_removed: "Changed GPU instance {gi} to {vgpu} and deleted {n} VM(s): {names}",
       vgpu_option: "{name} · {gb} GB · {n} VMs",
@@ -750,7 +771,11 @@
       col_vm: "VM",
       add_gpu: "Add GPU",
       add_gpu_btn: "+ Add GPU",
-      add_gpu_node: "Add GPU to this node",
+      change_gpu: "Change GPU",
+      current_model: "current",
+      gpu_change_tip: "{model}: changes to it as {mode}",
+      gpu_change_as: "Change to {model} as {mode}",
+      model_removed: "Changed GPU {gpu} to {model} ({mode}) and deleted {n} VM(s): {names}",
       gpu_add_tip: "{model}: adds as {mode}",
       gpu_add_as: "Add {model} as {mode}",
       add_vm: "Add VM",
@@ -848,6 +873,7 @@
       f_mode_hint: "새 GPU 가 쓰는 유형. GPU 마다 GPU 속성에서 바꿀 수 있습니다.",
       f_gpu_mode: "유형",
       f_gpu_mode_hint: "바꾸면 VM 은 남기고 새 유형에 맞게 고칩니다. 자리가 모자라면 넘치는 VM 은 지웁니다.",
+      f_model_hint: "바꾸면 VM 은 남기고 새 모델에 맞게 고칩니다. 새 모델이 지금 유형을 쓰면 유형도 그대로입니다. 자리가 모자라면 넘치는 VM 은 지웁니다.",
       mode_removed: "GPU {gpu} 유형을 {mode}(으)로 바꾸면서 VM {n}개를 지웠습니다: {names}",
       vgpu_removed: "GPU 인스턴스 {gi} 의 vGPU 를 {vgpu}(으)로 바꾸면서 VM {n}개를 지웠습니다: {names}",
       vgpu_option: "{name} · {gb}GB · VM {n}대",
@@ -881,7 +907,11 @@
       col_vm: "VM",
       add_gpu: "GPU 추가",
       add_gpu_btn: "+ GPU 추가",
-      add_gpu_node: "이 노드에 GPU 추가",
+      change_gpu: "GPU 변경",
+      current_model: "지금 모델",
+      gpu_change_tip: "{model}: {mode}(으)로 바꿈",
+      gpu_change_as: "{model} {mode}(으)로 바꾸기",
+      model_removed: "GPU {gpu} 을(를) {model} {mode}(으)로 바꾸면서 VM {n}개를 지웠습니다: {names}",
       gpu_add_tip: "{model}: {mode}(으)로 추가",
       gpu_add_as: "{model} 을(를) {mode}(으)로 추가",
       add_vm: "VM 추가",
@@ -1239,6 +1269,20 @@
     changed();
     if (r.removed.length) {
       toast(tr("mode_removed", { gpu: gp.index, mode: modeLabel(mode), n: r.removed.length, names: r.removed.join(", ") }), "warn");
+    }
+  }
+
+  // changeModel changes GPU (h, g) to another model, in type mode when the model has it, and says which VMs it had to
+  // delete.
+  function changeModel(h, g, model, mode) {
+    var gp = gpu(h, g);
+    if (!gp) return;
+    var r = changeGPUModel(S.topo, S.catalog, h, g, model, mode);
+    if (!r.changed) return;
+    S.sel = { kind: "gpu", h: h, g: g };
+    changed();
+    if (r.removed.length) {
+      toast(tr("model_removed", { gpu: gp.index, model: shortModel(model), mode: modeLabel(r.mode), n: r.removed.length, names: r.removed.join(", ") }), "warn");
     }
   }
 
@@ -2000,7 +2044,10 @@
 
   function renderGPUProps(box, h, g, n, gp) {
     box.appendChild(el("h3", "tp-sec-title", tr("p_gpu") + " " + gp.index + " (" + n.hostname + ")"));
-    field(box, { key: "model", label: tr("f_model"), ro: true, get: function () { return gp.model_name; } });
+    var models = arr(S.catalog && S.catalog.gpu_models).map(function (x) { return { value: x.name, label: x.name }; });
+    if (!models.some(function (x) { return x.value === gp.model_name; })) models.unshift({ value: gp.model_name, label: gp.model_name || "-" });
+    var mdl = selectField(box, "model", tr("f_model"), models, gp.model_name, function (val) { changeModel(h, g, val); });
+    mdl.parentNode.appendChild(el("p", "hint", tr("f_model_hint")));
     field(box, { key: "uuid", label: tr("f_uuid"), ro: true, placeholder: tr("auto"), get: function () { return gp.uuid; } });
     field(box, { key: "bus_id", label: tr("f_bus_id"), placeholder: tr("auto"), get: function () { return gp.bus_id; },
       set: function (v) { gp.bus_id = v.trim(); gp.host_bdf = ""; } });
@@ -2236,6 +2283,30 @@
     });
   }
 
+  // gpuSwapItems lists the GPU models GPU (h, g) can change to, each with a chip per type it runs in. A click on the
+  // model keeps the GPU's type when the model has it (the chip marked default), a chip changes to that type.
+  // The GPU's own model is listed, marked and not clickable.
+  function gpuSwapItems(h, g) {
+    var n = node(h), gp = gpu(h, g), cur = gpuMode(n, gp);
+    return arr(S.catalog && S.catalog.gpu_models).map(function (m) {
+      var name = shortModel(m.name);
+      var modes = arr(m.modes);
+      var def = modes.indexOf(cur) >= 0 ? cur : newGPUMode(n, m);
+      if (m.name === gp.model_name) return { text: name, indent: true, tip: m.name, note: tr("current_model"), disabled: true, run: function () {} };
+      if (!def) return { text: name, indent: true, tip: m.name, note: tr("r_mode_model", { model: m.name }), disabled: true, run: function () {} };
+      return {
+        text: name, indent: true, tip: tr("gpu_change_tip", { model: m.name, mode: modeLabel(def) }),
+        run: function () { changeModel(h, g, m.name, def); },
+        chips: modes.map(function (mode) {
+          return {
+            mode: mode, def: mode === def, text: modeLabel(mode), tip: tr("gpu_change_as", { model: name, mode: modeLabel(mode) }),
+            run: function () { changeModel(h, g, m.name, mode); }
+          };
+        })
+      };
+    });
+  }
+
   // menuItems lists the entries of the menu for s. An entry is a label (text only), a separator (sep) or an action
   // (run) that may be disabled with a reason in note. An action with chips draws them after it on its line.
   function menuItems(s) {
@@ -2271,8 +2342,8 @@
         });
       });
       items.push({ sep: true });
-      items.push({ label: tr("add_gpu_node") });
-      items = items.concat(gpuAddItems(s.h));
+      items.push({ label: tr("change_gpu") });
+      items = items.concat(gpuSwapItems(s.h, s.g));
       items.push({ sep: true });
       items.push({ text: tr("delete_gpu"), danger: true, run: function () { remove({ kind: "gpu", h: s.h, g: s.g }); changed(); } });
       return items;

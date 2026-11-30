@@ -576,8 +576,8 @@ The tab has three views: **Editor**, **JSON** and **Entity IDs**.
 - The node's properties also add a GPU: pick a model, then a type from the types that model runs in (the default is
   preselected), and press **Add GPU**.
 - Right-click a node, GPU or VM for a menu, or press Shift+F10 or the menu key on the focused one. A node's menu adds a GPU
-  of any model or deletes the node, a GPU's menu adds a VM, adds a GPU to the same node (**Add GPU to this node**),
-  changes the GPU's type or deletes the GPU, and a VM's menu deletes the VM. **Delete** deletes the selected node, GPU or VM.
+  of any model or deletes the node, a GPU's menu adds a VM, changes the GPU's type, changes it to
+  another model (**Change GPU**) or deletes the GPU, and a VM's menu deletes the VM. **Delete** deletes the selected node, GPU or VM.
 - A vGPU GPU shows the short name of its vGPU type in its header (`DC-24Q` for `NVIDIA RTX Pro 6000 Blackwell DC-24Q`,
   `T4-4Q` for `GRID T4-4Q`); hover it for the full name.
 - A drop that breaks a rule is refused on the spot with the reason: a passthrough GPU takes one VM, a vGPU GPU takes
@@ -586,12 +586,16 @@ The tab has three views: **Editor**, **JSON** and **Entity IDs**.
   Blackwell) and in the most instances of each MIG profile one GPU holds (see the table below). The list of instances
   to add leaves out a profile once the GPU has that many.
 - Click a node, GPU or VM to edit it in **Properties**: names, sizes, IPs, flavor, the node's **Default type**, the
-  GPU's **Type**, vGPU profile, MIG instances with the vGPU type of each instance (each type shows its memory and how
+  GPU's **Model** and **Type**, vGPU profile, MIG instances with the vGPU type of each instance (each type shows its memory and how
   many VMs it seats, such as `DC-4-24C · 24 GB · 4 VMs`), and `entity_id`.
 - Changing a GPU's type keeps its VMs and fits them to the new type. A GPU that becomes MIG gets one instance of the
   smallest profile per VM. VMs that do not fit (a second VM on a passthrough GPU, VMs past the profile's maximum,
   VMs with no MIG slices left) are deleted, and a message names them. Changing an instance's vGPU type to one that seats
   fewer VMs than the instance has deletes the VMs past the new count the same way.
+- Changing a GPU's model (**Change GPU** in its menu, or **Model** in its properties) keeps its index, UUID and bus id
+  and fills the model's values such as the memory, the vGPU profile and the MIG instances from the new model. The type
+  stays when the new model has it, and is otherwise the type a new GPU of that model gets on the node (the menu's chips
+  pick a type). The VMs are kept or deleted the same way as on a type change.
 - Ids, uuids, addresses, bus ids, driver versions and flavors that are left empty are filled with the same deterministic
   rules the default topology uses (hypervisor IPs from `192.0.2.0/24`, VM IPs from `198.51.100.0/24` and `203.0.113.0/24`).
   Values you typed are kept.
