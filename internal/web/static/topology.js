@@ -396,6 +396,12 @@
     if (!gp) return { changed: false, removed: [] };
     var old = gpuMode(n, gp);
     if (old === mode) return { changed: false, removed: [] };
+    return { changed: true, removed: refitGPU(topo, cat, gp, old, mode) };
+  }
+
+  // refitGPU puts GPU gp, of type old until now, in type mode and fits its VMs to it as convertGPU says. A vGPU
+  // profile it already has stays. It answers the names of the VMs that did not fit and were deleted.
+  function refitGPU(topo, cat, gp, old, mode) {
     var m = modelOf(cat, gp.model_name);
     var crossPT = (old === "PASSTHROUGH") !== (mode === "PASSTHROUGH");
     var vms = arr(gp.vms).filter(Boolean);
@@ -439,7 +445,7 @@
       keep = vms;
     }
     gp.vms = keep;
-    return { changed: true, removed: removed.map(function (vm) { return vm.name || "?"; }) };
+    return removed.map(function (vm) { return vm.name || "?"; });
   }
 
   // mapProblems sorts Validate lines by what they are about, so each card can show its own.
