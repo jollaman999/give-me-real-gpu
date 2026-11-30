@@ -2414,7 +2414,11 @@
     document.body.appendChild(box);
     menu = { el: box, rows: rows, byKey: byKey, refocus: opt.refocus };
     placeMenu(box, x, y, opt.above);
-    var first = rows.map(function (r) { return r[0]; }).filter(function (b) { return b.getAttribute("aria-disabled") !== "true"; })[0] ||
+    // The focus starts on the checked type when there is one, so the focus band and the check mark are on the same
+    // line; otherwise on the first line that can be used.
+    var heads = rows.map(function (r) { return r[0]; });
+    var first = heads.filter(function (b) { return b.getAttribute("aria-checked") === "true"; })[0] ||
+      heads.filter(function (b) { return b.getAttribute("aria-disabled") !== "true"; })[0] ||
       (rows[0] && rows[0][0]);
     if (first) first.focus({ preventScroll: true });
   }
