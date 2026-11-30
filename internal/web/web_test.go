@@ -350,9 +350,8 @@ func TestThemeHelper(t *testing.T) {
 	path, _ := json.Marshal(abs)
 	script := `const h = require(` + string(path) + `);
 console.log(JSON.stringify([
-  h.pickTheme(null, false), h.pickTheme(null, true),
-  h.pickTheme("dark", false), h.pickTheme("light", true),
-  h.pickTheme("blue", true), h.pickTheme("", false), h.pickTheme(undefined, true)
+  h.pickTheme(null), h.pickTheme("dark"), h.pickTheme("light"),
+  h.pickTheme("blue"), h.pickTheme(""), h.pickTheme(undefined)
 ]));`
 	out, err := exec.Command(node, "-e", script).CombinedOutput()
 	if err != nil {
@@ -362,7 +361,7 @@ console.log(JSON.stringify([
 	if err := json.Unmarshal(out, &got); err != nil {
 		t.Fatalf("node output %q: %v", out, err)
 	}
-	want := []string{"light", "dark", "dark", "light", "dark", "light", "dark"}
+	want := []string{"dark", "dark", "light", "dark", "dark", "dark"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("pickTheme = %v, want %v", got, want)
 	}

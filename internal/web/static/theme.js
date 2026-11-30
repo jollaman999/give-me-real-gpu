@@ -8,11 +8,11 @@
   var THEME_KEY = "gmrg.theme";
   var SWAP_MS = 700;
 
-  // pickTheme returns the saved choice when it is a known theme, and otherwise
-  // follows the operating system setting.
-  function pickTheme(saved, osDark) {
+  // pickTheme returns the saved choice when it is a known theme, and dark otherwise.
+  // The operating system setting does not count.
+  function pickTheme(saved) {
     if (THEMES.indexOf(saved) >= 0) return saved;
-    return osDark ? "dark" : "light";
+    return "dark";
   }
 
   if (typeof module !== "undefined" && module.exports) module.exports = { pickTheme: pickTheme };
@@ -21,14 +21,11 @@
   // ---- browser part ----
 
   var html = document.documentElement;
-  var media = typeof root.matchMedia === "function" ? root.matchMedia("(prefers-color-scheme: dark)") : null;
   var chosen = null;
   var swapTimer = null;
 
   try { chosen = root.localStorage.getItem(THEME_KEY); } catch (e) { /* storage may be blocked */ }
   if (THEMES.indexOf(chosen) < 0) chosen = null;
-
-  function osDark() { return !!(media && media.matches); }
 
   function current() { return html.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
 
@@ -51,13 +48,7 @@
     swapTimer = setTimeout(function () { html.classList.remove("theme-swapping"); }, SWAP_MS);
   }
 
-  apply(pickTheme(chosen, osDark()));
-
-  if (media) {
-    var follow = function () { if (chosen === null) swap(pickTheme(null, osDark())); };
-    if (typeof media.addEventListener === "function") media.addEventListener("change", follow);
-    else if (typeof media.addListener === "function") media.addListener(follow);
-  }
+  apply(pickTheme(chosen));
 
   function bind() {
     syncSwitch();
