@@ -344,6 +344,7 @@ func vgpuCapacity(p *topology.VGPUProfile) (n int, ok bool) {
 // A MIG GPU with at least one assigned instance is "assigned" as a whole, so its
 // unused instances produce no row. An unassigned vGPU GPU carries the vGPU type preset on
 // the host (its profile) with its capacity, so its slots are known before any VM.
+// Last comes the gpu_vm_mapping_run status line of the run, with the global tags only.
 func (g *Generator) emitMapping(b *batch, hs *hostState, ts, st int64) {
 	base := g.hostTags(hs)
 	scriptType := func(gs *gpuState) string { return strings.ToLower(string(gs.mode)) }
@@ -452,6 +453,29 @@ func (g *Generator) emitMapping(b *batch, hs *hostState, ts, st int64) {
 			"gpu_type", scriptType(gs),
 		)
 		b.add("gpu_vm_mapping", tags, f, ts)
+	}
+
+	b.add("gpu_vm_mapping_run", base, mappingRunFields(hs, st), ts)
+}
+
+// mappingRunFields are the fields of the status line gpu_vm_mapping.sh prints once per run:
+// how each probe went ("ok", "failed", or "na" when it did not run) and the physical GPU count.
+// nvidia-smi exists only on a host with a vGPU or MIG GPU, as passthrough GPUs are bound to
+// vfio-pci with no nvidia driver, so a passthrough only host has neither nvidia-smi nor
+// `nvidia-smi vgpu -q`. The emulator never fails a probe.
+func mappingRunFields(hs *hostState, st int64) map[string]any {
+	nvidia := "na"
+	for _, gs := range hs.gpus {
+		if gs.mode == topology.ModeVGPU || gs.mode == topology.ModeMIG {
+			nvidia = "ok"
+		}
+	}
+	return map[string]any{
+		"nvidia_smi":  nvidia,
+		"vgpu_q":      nvidia,
+		"virsh":       "ok",
+		"gpu_count":   int64(len(hs.gpus)),
+		"server_time": st,
 	}
 }
 

@@ -298,7 +298,7 @@ func TestCollectParsesAndCounts(t *testing.T) {
 		}
 	}
 	t.Logf("lines=%d per measurement=%v", len(lines), counts)
-	for _, m := range []string{"cpu", "mem", "swap", "disk", "diskio", "net", "system", "processes", "procstat", "dcgm", "gpu_vm_mapping"} {
+	for _, m := range []string{"cpu", "mem", "swap", "disk", "diskio", "net", "system", "processes", "procstat", "dcgm", "gpu_vm_mapping", "gpu_vm_mapping_run"} {
 		if counts[m] == 0 {
 			t.Errorf("measurement %s missing", m)
 		}
@@ -325,6 +325,8 @@ var realFieldTypes = map[string]map[string]byte{
 		// type follows gpu_vm_mapping.sh
 		"vgpu_capacity_instances": 'i',
 	},
+	// not in the DB yet; types follow gpu_vm_mapping.sh
+	"gpu_vm_mapping_run": {"gpu_count": 'i', "nvidia_smi": 's', "server_time": 'i', "vgpu_q": 's', "virsh": 's'},
 	"cpu": {
 		"server_time": 'i', "usage_idle": 'f', "usage_iowait": 'f', "usage_irq": 'f', "usage_nice": 'f',
 		"usage_softirq": 'f', "usage_steal": 'f', "usage_system": 'f', "usage_user": 'f',
@@ -379,7 +381,8 @@ func TestFieldTypes(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"dcgm.pstate", "dcgm.xid_errors", "dcgm.err_msg", "dcgm.cuda_probe", "net.ip", "gpu_vm_mapping.mapped"} {
+	for _, id := range []string{"dcgm.pstate", "dcgm.xid_errors", "dcgm.err_msg", "dcgm.cuda_probe", "net.ip", "gpu_vm_mapping.mapped",
+		"gpu_vm_mapping_run.gpu_count", "gpu_vm_mapping_run.nvidia_smi"} {
 		if _, ok := seen[id]; !ok {
 			t.Errorf("%s never generated", id)
 		}
@@ -438,6 +441,8 @@ func TestRealShapes(t *testing.T) {
 	check("gpu_vm_mapping unassigned", filter(ps, func(p point) bool {
 		return p.name == "gpu_vm_mapping" && p.tags["status"] == "unassigned"
 	}), realMappingPTTags, nil)
+	check("gpu_vm_mapping_run", filter(ps, func(p point) bool { return p.name == "gpu_vm_mapping_run" }),
+		set(hostGlobal...), set("gpu_count", "nvidia_smi", "server_time", "vgpu_q", "virsh"))
 	check("dcgm host (vGPU node, T4)", filter(ps, func(p point) bool {
 		return p.name == "dcgm" && p.tags["type"] == "host" && p.tags["host"] == "hv-vgpu-a"
 	}), realDcgmHostTags, realDcgmHostT4Fields)

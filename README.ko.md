@@ -88,6 +88,7 @@ passthrough GPU 는 vfio-pci 에 묶여 보이지 않으므로, passthrough GPU 
 | `gpu_vm_mapping` vGPU/MIG 할당 | hypervisor, vGPU·MIG GPU 의 VM 마다 하나 | 60초 | `openstack_vm_name`, `openstack_vm_uuid`, `host_bdf`, `guest_bdf=vgpu`, `vendor_id=10de`, `device_id`, `status=assigned`, `driver=nvidia`, `gpu_type` (`vgpu` 또는 `mig`, 그 GPU 의 유형. 전역 값을 덮음), `vgpu_uuid` | `mapped` (i, 1), `vgpu_fb_mb`, `vgpu_max_instances`, `vgpu_active_instances`, `server_time` (i), `vgpu_profile`, `vgpu_model_name`, `gpu_uuid` (s). vGPU GPU 만: `vgpu_capacity_instances` (i, 그 GPU 에 그 타입 vGPU 가 들어가는 칸 수. 드라이버가 알려 주는 만든 수 + 더 만들 수 있는 수이고, ECC·예약 메모리를 흉내 내지 않으므로 `vgpu_max_instances` 와 같음) |
 | `gpu_vm_mapping` passthrough 할당 | hypervisor, 할당된 passthrough GPU 마다 하나 | 60초 | 위와 같되 `vgpu_uuid` 없음. `guest_bdf` 는 게스트 PCI 주소, `driver=vfio-pci`, `gpu_type=passthrough` | `mapped` (i, 1), `server_time` (i) |
 | `gpu_vm_mapping` 미할당 | 모든 hypervisor, VM 이 없는 GPU 마다 하나 | 60초 | `openstack_vm_name=N/A`, `openstack_vm_uuid=N/A`, `guest_bdf=N/A`, `host_bdf`, `vendor_id`, `device_id`, `status=unassigned`, `driver` (`nvidia` 또는 `vfio-pci`), `gpu_type` (그 GPU 유형의 소문자 이름) | `mapped` (i, 0), `vgpu_active_instances` (i, 0), `server_time` (i), `gpu_uuid` (s, passthrough GPU 는 없음). vGPU GPU 는 호스트에 미리 정해 둔 vGPU 타입(GPU 의 `profile`)으로 `vgpu_profile`, `vgpu_model_name` (s), `vgpu_fb_mb`, `vgpu_max_instances`, `vgpu_capacity_instances` (i) 도 씀 |
+| `gpu_vm_mapping_run` | 모든 hypervisor, 매핑 스크립트를 한 번 돌 때마다 하나. timestamp 는 그 회차 `gpu_vm_mapping` 행과 같음 | 60초 | - | `nvidia_smi`, `vgpu_q`, `virsh` (s, `nvidia-smi`, `nvidia-smi vgpu -q`, `virsh` 의 결과: `ok`, `failed`, 돌리지 않았으면 `na`. `nvidia_smi` 와 `vgpu_q` 는 vGPU·MIG GPU 가 있는 노드에서 `ok`, passthrough GPU 만 있는 노드는 nvidia 드라이버가 없어 `na`. `virsh` 는 늘 `ok`. 에뮬레이터는 `failed` 를 쓰지 않음), `gpu_count` (i, 그 hypervisor 의 물리 GPU 수), `server_time` (i) |
 | `cpu` | 모든 에이전트, cpu 마다 하나와 `cpu-total` | 매번 | `cpu` (`cpu0`, `cpu1`, ..., `cpu-total`) | `usage_user`, `usage_system`, `usage_idle`, `usage_nice`, `usage_iowait`, `usage_irq`, `usage_softirq`, `usage_steal` (f), `server_time` (i) |
 | `mem` | 모든 에이전트 | 매번 | - | `total`, `used`, `free`, `cached`, `buffered`, `available`, `active`, `inactive`, `shared` (i), `used_percent`, `available_percent` (f), `server_time` (i) |
 | `swap` | 모든 에이전트 (VM 은 `total` 이 0) | 매번 | - | `total`, `used`, `free` (i), `used_percent` (f), `server_time` (i) |
@@ -99,8 +100,8 @@ passthrough GPU 는 vfio-pci 에 묶여 보이지 않으므로, passthrough GPU 
 | `processes` | 모든 에이전트 | 매번 | - | `blocked`, `dead`, `idle`, `running`, `sleeping`, `stopped`, `total`, `unknown`, `zombies`, `server_time` (i) |
 | `procstat` | 모든 에이전트, 프로세스 5개씩 | 60초 | `process_name`, `user`, `filter=exclude_empty_cmdline` | `cpu_usage`, `memory_usage` (f), `server_time` (i) |
 
-기본 토폴로지(hypervisor 7대와 VM 47대, 에이전트 54개)에서 수집 1회는 2204줄이고, 60초 경계에서는 2571줄,
-5분 경계에서는 2611줄이며 여기에 XID 행이 더해집니다. 그중 1800줄 가량이 `cpu` 행입니다.
+기본 토폴로지(hypervisor 7대와 VM 47대, 에이전트 54개)에서 수집 1회는 2204줄이고, 60초 경계에서는 2578줄,
+5분 경계에서는 2618줄이며 여기에 XID 행이 더해집니다. 그중 1800줄 가량이 `cpu` 행입니다.
 값은 시드를 준 랜덤 워크입니다(sink 마다 `seed + sink id`, 개체마다 따로 난수원을 씁니다). GPU 부하가
 온도·전력·클럭과 VM 의 cpu 부하를 끌고 가며, 누적 카운터(`diskio`, `net` 의 bytes·packets, `uptime`)는 늘기만 합니다.
 MIG instance 하나를 나눠 쓰는 VM 들은 그 instance 를 시간으로 나눕니다. 부하 합이 100 을 넘으면 저마다 비율대로 줄고,
