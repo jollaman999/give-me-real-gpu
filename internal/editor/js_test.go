@@ -25,6 +25,8 @@ out.entity = h.entityID("emu-vgpu-01", "");
 out.entityKo = h.entityID("노드-1", "");
 out.entityOverride = h.entityID("emu-vgpu-01", "mine");
 out.counts = h.counts(topo);
+const unitsOf = (name) => { const n = topo.hypervisors.find((x) => x.hostname === name); return [h.nodeUnits(n)].concat(n.gpus.map((g) => h.gpuUnits(n, g))).map((u) => u.used + "/" + u.total).join(" "); };
+out.units = ["emu-vgpu-01", "emu-mig-01", "emu-pt-01", "emu-bw-01"].map(unitsOf);
 out.nextVGPU = h.nextNodeName(topo, "VGPU");
 out.nextMIG = h.nextNodeName(topo, "MIG");
 const n0 = topo.hypervisors[0];
@@ -157,25 +159,28 @@ func TestTopologyJSHelpers(t *testing.T) {
 		"entity":         topology.EntityID("emu-vgpu-01", ""),
 		"entityKo":       topology.EntityID("노드-1", ""),
 		"entityOverride": "mine",
-		"counts":         map[string]any{"nodes": 7.0, "gpus": 22.0, "vms": 47.0},
-		"nextVGPU":       "emu-vgpu-03",
-		"nextMIG":        "emu-mig-03",
-		"vmName":         "emu-vgpu01-g3-1",
-		"vgpuFree":       "ok",
-		"vgpuFull":       "full_vgpu",
-		"vgpuMoveSame":   "same",
-		"ptTaken":        "full_pt",
-		"ptFree":         "ok",
-		"ptMove":         "ok",
-		"migSlotUsed":    "slot_used",
-		"migSlotFree":    "ok:12",
-		"migGPU":         "ok:12",
-		"migFull":        "no_slices",
-		"migFreeArea":    "create:1g.10gb",
-		"gpuOnPT":        true,
-		"gpuOnMIG":       "VGPU",
-		"gi":             []any{1.0, 7.0, 8.0},
-		"slices":         5.0,
+		"counts": map[string]any{"nodes": 7.0, "gpus": 22.0, "vms": 47.0,
+			"units_used": 47.0, "units_total": 70.0, "units_free": 23.0},
+		// node, then each GPU: a vGPU GPU has its profile's max, a MIG GPU one per GI seat, a passthrough GPU one.
+		"units":        []any{"13/24 6/6 4/6 3/6 0/6", "10/13 5/7 2/3 2/2 1/1", "3/4 1/1 1/1 1/1 0/1", "2/8 0/4 2/4"},
+		"nextVGPU":     "emu-vgpu-03",
+		"nextMIG":      "emu-mig-03",
+		"vmName":       "emu-vgpu01-g3-1",
+		"vgpuFree":     "ok",
+		"vgpuFull":     "full_vgpu",
+		"vgpuMoveSame": "same",
+		"ptTaken":      "full_pt",
+		"ptFree":       "ok",
+		"ptMove":       "ok",
+		"migSlotUsed":  "slot_used",
+		"migSlotFree":  "ok:12",
+		"migGPU":       "ok:12",
+		"migFull":      "no_slices",
+		"migFreeArea":  "create:1g.10gb",
+		"gpuOnPT":      true,
+		"gpuOnMIG":     "VGPU",
+		"gi":           []any{1.0, 7.0, 8.0},
+		"slices":       5.0,
 		"problems": map[string]any{
 			"global": []any{"project_id is empty"},
 			"nodes":  []any{"1", "2", "4", "5"},

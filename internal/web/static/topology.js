@@ -91,17 +91,55 @@
     return override ? override : stableUUID(["entity", name || ""]);
   }
 
+  // gpuUnits counts the allocation units of a GPU the way the monitoring server does: a passthrough GPU is one
+  // unit, a vGPU GPU has one unit per vGPU its profile allows, and a MIG GPU one per seat of each GPU instance
+  // (one, or the vGPU count its MIG-backed type allows). used is the units a VM sits on.
+  function gpuUnits(n, gp) {
+    var vms = arr(gp && gp.vms).filter(Boolean);
+    var mode = gpuMode(n, gp);
+    if (mode === "VGPU") {
+      return { used: vms.length, total: Math.max(gp && gp.profile ? gp.profile.max_instances || 0 : 0, vms.length) };
+    }
+    if (mode === "MIG") {
+      var u = { used: 0, total: 0 };
+      arr(gp && gp.mig_instances).forEach(function (mi) {
+        if (!mi) return;
+        var seats = instanceSeats(mi);
+        u.total += seats;
+        u.used += Math.min(seats, vms.filter(function (v) { return v.mig_gpu_instance_id === mi.gpu_instance_id; }).length);
+      });
+      return u;
+    }
+    return { used: vms.length ? 1 : 0, total: 1 };
+  }
+
+  // nodeUnits sums gpuUnits over the GPUs of a node.
+  function nodeUnits(n) {
+    var u = { used: 0, total: 0 };
+    arr(n && n.gpus).forEach(function (g) {
+      if (!g) return;
+      var x = gpuUnits(n, g);
+      u.used += x.used;
+      u.total += x.total;
+    });
+    return u;
+  }
+
   function counts(topo) {
-    var n = { nodes: 0, gpus: 0, vms: 0 };
+    var n = { nodes: 0, gpus: 0, vms: 0, units_used: 0, units_total: 0, units_free: 0 };
     arr(topo && topo.hypervisors).forEach(function (h) {
       if (!h) return;
       n.nodes++;
+      var u = nodeUnits(h);
+      n.units_used += u.used;
+      n.units_total += u.total;
       arr(h.gpus).forEach(function (g) {
         if (!g) return;
         n.gpus++;
         n.vms += arr(g.vms).filter(Boolean).length;
       });
     });
+    n.units_free = n.units_total - n.units_used;
     return n;
   }
 
@@ -661,6 +699,8 @@
     stableUUID: stableUUID,
     entityID: entityID,
     counts: counts,
+    gpuUnits: gpuUnits,
+    nodeUnits: nodeUnits,
     nextNodeName: nextNodeName,
     vmName: vmName,
     freeGI: freeGI,
@@ -711,7 +751,8 @@
       view_entities: "Entity IDs",
       palette: "Palette",
       properties: "Properties",
-      summary: "{nodes} nodes, {gpus} GPUs, {vms} VMs",
+      summary: "{nodes} nodes, {gpus} GPUs, {vms} VMs, allocation units {units_used}/{units_total} ({units_free} free)",
+      units: "units {used}/{total}",
       st_loading: "Loading...",
       st_checking: "Checking...",
       st_saving: "Saving...",
@@ -853,7 +894,8 @@
       view_entities: "Entity ID",
       palette: "팔레트",
       properties: "속성",
-      summary: "노드 {nodes}개, GPU {gpus}개, VM {vms}개",
+      summary: "노드 {nodes}개, GPU {gpus}개, VM {vms}개, 할당 단위 {units_used}/{units_total} (빈 {units_free})",
+      units: "할당 {used}/{total}",
       st_loading: "불러오는 중...",
       st_checking: "검사 중...",
       st_saving: "저장 중...",
@@ -1769,6 +1811,7 @@
     } else if (mode === "MIG") {
       head.appendChild(el("span", "tp-gpu-meta", usedSlices(gp) + "/" + slices));
     }
+    head.appendChild(el("span", "tp-gpu-meta tp-units", tr("units", gpuUnits(n, gp))));
     clickable(head, { kind: "gpu", h: h, g: g });
     cell.appendChild(head);
 
@@ -1839,6 +1882,7 @@
       modes.forEach(function (m) { head.appendChild(el("span", "tp-tag tp-mode-" + m, modeLabel(m))); });
       head.appendChild(el("span", "tp-node-name", n.hostname || "?"));
       head.appendChild(el("span", "tp-node-meta", n.host_ip || ""));
+      head.appendChild(el("span", "tp-node-meta tp-units", tr("units", nodeUnits(n))));
       clickable(head, { kind: "node", h: h });
       card.appendChild(head);
       var gpus = el("div", "tp-gpus");
