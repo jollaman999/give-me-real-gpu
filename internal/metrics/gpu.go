@@ -319,12 +319,31 @@ func vgpuFramebuffer(vs *vmState) int {
 	return vs.gpu.g.MemoryMiB
 }
 
+// vgpuCapacity is vgpu_capacity_instances of a time-sliced vGPU type: the vGPUs of that type
+// the driver reports as created plus still creatable. The emulator has no ECC or reserved
+// framebuffer, so that is max_instances. ok is false when the type is not "nvidia-<number>",
+// as the script then finds no driver counts and leaves the field out.
+func vgpuCapacity(p *topology.VGPUProfile) (n int, ok bool) {
+	if p == nil {
+		return 0, false
+	}
+	id, found := strings.CutPrefix(p.Type, "nvidia-")
+	if !found {
+		return 0, false
+	}
+	if _, err := strconv.ParseUint(id, 10, 32); err != nil {
+		return 0, false
+	}
+	return p.MaxInstances, true
+}
+
 // emitMapping writes what gpu_vm_mapping.sh prints on one hypervisor, in its order:
 // per vGPU instance a gpu_vm_mapping point followed by a dcgm point for the VM, then
 // passthrough GPUs found in libvirt hostdevs, then every GPU that was not assigned.
 // The script judges each GPU on its own, so gpu_type is the mode of that GPU.
 // A MIG GPU with at least one assigned instance is "assigned" as a whole, so its
-// unused instances produce no row.
+// unused instances produce no row. An unassigned vGPU GPU carries the vGPU type preset on
+// the host (its profile) with its capacity, so its slots are known before any VM.
 func (g *Generator) emitMapping(b *batch, hs *hostState, ts, st int64) {
 	base := g.hostTags(hs)
 	scriptType := func(gs *gpuState) string { return strings.ToLower(string(gs.mode)) }
@@ -354,7 +373,7 @@ func (g *Generator) emitMapping(b *batch, hs *hostState, ts, st int64) {
 					"gpu_type", scriptType(gs),
 					"vgpu_uuid", vs.vm.VGPUUUID,
 				)
-				b.add("gpu_vm_mapping", tags, map[string]any{
+				f := map[string]any{
 					"mapped":                int64(1),
 					"vgpu_profile":          profType,
 					"vgpu_model_name":       vgpuName(vs),
@@ -363,7 +382,13 @@ func (g *Generator) emitMapping(b *batch, hs *hostState, ts, st int64) {
 					"vgpu_max_instances":    int64(maxInst),
 					"vgpu_active_instances": int64(len(gs.vms)),
 					"server_time":           st,
-				}, ts)
+				}
+				if gs.mode == topology.ModeVGPU {
+					if n, ok := vgpuCapacity(p); ok {
+						f["vgpu_capacity_instances"] = int64(n)
+					}
+				}
+				b.add("gpu_vm_mapping", tags, f, ts)
 				b.add("dcgm", g.vmExecTags(vs), g.vmExecFields(vs, fb, st), ts)
 			}
 		}
@@ -403,6 +428,17 @@ func (g *Generator) emitMapping(b *batch, hs *hostState, ts, st int64) {
 			driver = "vfio-pci"
 		} else {
 			f["gpu_uuid"] = gs.g.UUID
+		}
+		if p := gs.g.Profile; gs.mode == topology.ModeVGPU {
+			if n, ok := vgpuCapacity(p); ok {
+				f["vgpu_profile"] = p.Type
+				if p.Name != "" {
+					f["vgpu_model_name"] = p.Name
+				}
+				f["vgpu_fb_mb"] = int64(p.FramebufferMB)
+				f["vgpu_max_instances"] = int64(p.MaxInstances)
+				f["vgpu_capacity_instances"] = int64(n)
+			}
 		}
 		tags := copyTags(base,
 			"openstack_vm_name", "N/A",

@@ -322,6 +322,8 @@ var realFieldTypes = map[string]map[string]byte{
 	"gpu_vm_mapping": {
 		"gpu_uuid": 's', "mapped": 'i', "server_time": 'i', "vgpu_active_instances": 'i', "vgpu_fb_mb": 'i',
 		"vgpu_max_instances": 'i', "vgpu_model_name": 's', "vgpu_profile": 's',
+		// type follows gpu_vm_mapping.sh
+		"vgpu_capacity_instances": 'i',
 	},
 	"cpu": {
 		"server_time": 'i', "usage_idle": 'f', "usage_iowait": 'f', "usage_irq": 'f', "usage_nice": 'f',
@@ -392,8 +394,8 @@ var hostGlobal = []string{"cloud_service", "collection_type", "credential_id", "
 var (
 	realMappingVGPUTags = set(append([]string{"device_id", "driver", "guest_bdf", "host_bdf", "openstack_vm_name",
 		"openstack_vm_uuid", "status", "vendor_id", "vgpu_uuid"}, hostGlobal...)...)
-	realMappingVGPUFields = set("gpu_uuid", "mapped", "server_time", "vgpu_active_instances", "vgpu_fb_mb",
-		"vgpu_max_instances", "vgpu_model_name", "vgpu_profile")
+	realMappingVGPUFields = set("gpu_uuid", "mapped", "server_time", "vgpu_active_instances", "vgpu_capacity_instances",
+		"vgpu_fb_mb", "vgpu_max_instances", "vgpu_model_name", "vgpu_profile")
 	realMappingPTTags = set(append([]string{"device_id", "driver", "guest_bdf", "host_bdf", "openstack_vm_name",
 		"openstack_vm_uuid", "status", "vendor_id"}, hostGlobal...)...)
 	realDcgmHostTags = set(append([]string{"DCGM_FI_DEV_PCI_BUSID", "DCGM_FI_DEV_VBIOS_VERSION", "DCGM_FI_DRIVER_VERSION",
