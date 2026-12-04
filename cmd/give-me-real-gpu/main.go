@@ -392,6 +392,7 @@ func newJob(sk store.Sink, topo *topology.Topology, s store.Settings) (runtime.J
 				Version:  sk.InfluxVersion,
 				Org:      sk.Org,
 				DB:       sk.DB,
+				RP:       sk.RP,
 				Username: sk.Username,
 				Password: sk.Password,
 				Token:    sk.Token,

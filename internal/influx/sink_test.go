@@ -71,6 +71,20 @@ func init() {
 	retryDelay = time.Millisecond
 }
 
+func TestWriteV1RetentionPolicy(t *testing.T) {
+	rec := &recorder{}
+	srv := httptest.NewServer(rec)
+	defer srv.Close()
+
+	s := &Sink{Name: "t", URL: srv.URL, DB: "cmp", RP: "rt"}
+	if err := s.Write(context.Background(), makeLines(1)); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if got := rec.reqs[0].query; got != "/write?db=cmp&precision=ns&rp=rt" {
+		t.Errorf("query = %q", got)
+	}
+}
+
 func TestWriteAuthQueryGzip(t *testing.T) {
 	rec := &recorder{}
 	srv := httptest.NewServer(rec)

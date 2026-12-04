@@ -385,13 +385,13 @@ console.log(JSON.stringify({
   savedWins: h.initialLanguage("ko", ["en"]),
   badSaved: h.initialLanguage("xx", ["ko"]),
   format: h.format("{a} and {b} and {c}", {a: 1, b: "x"}),
-  influx: h.sinkPayload({name: " site-a ", type: "influxdb", url: " http://192.0.2.10:8086 ", db: "telegraf",
+  influx: h.sinkPayload({name: " site-a ", type: "influxdb", url: " http://192.0.2.10:8086 ", db: "telegraf", rp: " rt ",
     username: "u", password: "", token: "<change-me>", credential_id: "cid", enabled: 1}),
   otlp: h.sinkPayload({name: "site-b", type: "otlp", url: "http://192.0.2.20:8429/opentelemetry/v1/metrics", db: "x",
     username: "", password: "<change-me>", token: "<change-me>", credential_id: "cid", enabled: false,
     influx_version: "v2", org: "org-a"}),
   influxV2: h.sinkPayload({name: "site-a", type: "influxdb", url: "http://192.0.2.20:8086", influx_version: "v2",
-    org: " org-a ", db: " bucket-a ", username: "u", password: "<change-me>", token: "<change-me>",
+    org: " org-a ", db: " bucket-a ", rp: "rt", username: "u", password: "<change-me>", token: "<change-me>",
     credential_id: " cid ", enabled: true}),
   influxV3: h.sinkPayload({name: "site-a", type: "influxdb", url: "http://192.0.2.20:8181", influx_version: "v3",
     org: "org-a", db: "metrics", username: "u", password: "<change-me>", token: "", credential_id: "cid",
@@ -481,25 +481,25 @@ console.log(JSON.stringify({
 		"format":       "1 and x and {c}",
 		"influx": map[string]any{
 			"name": "site-a", "type": "influxdb", "url": "http://192.0.2.10:8086", "influx_version": "v1", "org": "",
-			"db": "telegraf", "username": "u", "credential_id": "cid", "enabled": true, "tag_rules": []any{},
+			"db": "telegraf", "rp": "rt", "username": "u", "credential_id": "cid", "enabled": true, "tag_rules": []any{},
 		},
 		"otlp": map[string]any{
 			"name": "site-b", "type": "otlp", "url": "http://192.0.2.20:8429/opentelemetry/v1/metrics", "influx_version": "",
-			"org": "", "db": "", "username": "", "credential_id": "", "enabled": false,
+			"org": "", "db": "", "rp": "", "username": "", "credential_id": "", "enabled": false,
 			"password": "<change-me>", "token": "<change-me>", "tag_rules": []any{},
 		},
 		"influxV2": map[string]any{
 			"name": "site-a", "type": "influxdb", "url": "http://192.0.2.20:8086", "influx_version": "v2", "org": "org-a",
-			"db": "bucket-a", "username": "", "credential_id": "cid", "enabled": true, "token": "<change-me>",
+			"db": "bucket-a", "rp": "", "username": "", "credential_id": "cid", "enabled": true, "token": "<change-me>",
 			"tag_rules": []any{},
 		},
 		"influxV3": map[string]any{
 			"name": "site-a", "type": "influxdb", "url": "http://192.0.2.20:8181", "influx_version": "v3", "org": "",
-			"db": "metrics", "username": "", "credential_id": "cid", "enabled": true, "tag_rules": []any{},
+			"db": "metrics", "rp": "", "username": "", "credential_id": "cid", "enabled": true, "tag_rules": []any{},
 		},
 		"influxBadVersion": map[string]any{
 			"name": "site-a", "type": "influxdb", "url": "http://192.0.2.20:8086", "influx_version": "v1", "org": "",
-			"db": "telegraf", "username": "u", "credential_id": "cid", "enabled": true, "password": "<change-me>",
+			"db": "telegraf", "rp": "", "username": "u", "credential_id": "cid", "enabled": true, "password": "<change-me>",
 			"tag_rules": []any{},
 		},
 		"versions":      []any{"v1", "v2", "v3", "v1", "v1", "v1"},
@@ -531,7 +531,7 @@ console.log(JSON.stringify({
 		},
 		"influxRules": map[string]any{
 			"name": "site-a", "type": "influxdb", "url": "http://192.0.2.10:8086", "influx_version": "v1", "org": "",
-			"db": "telegraf", "username": "", "credential_id": "cid", "enabled": true,
+			"db": "telegraf", "rp": "", "username": "", "credential_id": "cid", "enabled": true,
 			"tag_rules": []any{map[string]any{"action": "drop", "key": "uuid"}},
 		},
 		"statusView": []any{
@@ -547,7 +547,7 @@ console.log(JSON.stringify({
 		},
 		"toggled": map[string]any{
 			"name": "site-b", "type": "otlp", "url": "http://192.0.2.20:8429/opentelemetry/v1/metrics", "influx_version": "",
-			"org": "", "db": "", "username": "", "credential_id": "", "enabled": false,
+			"org": "", "db": "", "rp": "", "username": "", "credential_id": "", "enabled": false,
 			"tag_rules": []any{
 				map[string]any{"action": "rename", "key": "entity_id", "new_key": "id"},
 				map[string]any{"action": "add", "key": "env", "value": "dev"},

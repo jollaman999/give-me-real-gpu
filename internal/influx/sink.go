@@ -24,7 +24,7 @@ var retryDelay = time.Second
 
 // InfluxDB versions. They differ in the write endpoint and the authentication.
 const (
-	V1 = "v1" // POST /write?db=, Basic auth
+	V1 = "v1" // POST /write?db=&rp=, Basic auth
 	V2 = "v2" // POST /api/v2/write?org=&bucket=, Authorization: Token
 	V3 = "v3" // POST /api/v3/write_lp?db=, Authorization: Bearer
 )
@@ -36,6 +36,7 @@ type Sink struct {
 	Version  string // V1, V2 or V3. Empty means V1
 	Org      string // v2 only
 	DB       string // the database (v1, v3) or the bucket (v2)
+	RP       string // v1 only: the retention policy. Empty means the database's default retention policy
 	Username string // v1 only. Basic auth is omitted when both Username and Password are empty
 	Password string
 	Token    string       // v2 (required) and v3 (omitted when empty)
@@ -112,6 +113,9 @@ func (s *Sink) writeURL() (string, error) {
 	case "", V1:
 		path = "/write"
 		q.Set("db", s.DB)
+		if s.RP != "" {
+			q.Set("rp", s.RP)
+		}
 		q.Set("precision", "ns")
 	case V2:
 		path = "/api/v2/write"

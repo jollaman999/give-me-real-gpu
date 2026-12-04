@@ -71,6 +71,7 @@ type Sink struct {
 	InfluxVersion string   // influxdb only: v1, v2 or v3. Empty is read and stored as v1
 	Org           string   // influxdb v2 only
 	DB            string   // influxdb only: the database (v1, v3) or the bucket (v2)
+	RP            string   // influxdb v1 only: the retention policy. Empty means the database's default
 	Username      string   // Basic auth (otlp, influxdb v1). No auth when both username and password are empty
 	Password      string   // stored as plain text, never sent out by the API
 	Token         string   // otlp and influxdb v2/v3. Stored as plain text, never sent out by the API
@@ -117,6 +118,7 @@ type sinkRow struct {
 	InfluxVersion string
 	Org           string
 	DB            string
+	RP            string // empty in rows written before it was added: the default retention policy
 	Username      string
 	Password      string
 	Token         string
@@ -525,6 +527,9 @@ func ValidateSink(sk Sink, others []string) []string {
 			add("%s: influx_version %q must be %q, %q or %q", label, sk.InfluxVersion, InfluxV1, InfluxV2, InfluxV3)
 		}
 	}
+	if sk.RP != "" && (sk.Type != SinkInfluxDB || sk.InfluxVersion != InfluxV1) {
+		add("%s: rp is only used by influxdb v1 sinks (for v2 put the retention policy in the bucket as db/rp)", label)
+	}
 	for _, rp := range tagrules.Validate(sk.TagRules) {
 		add("%s: %s", label, rp)
 	}
@@ -634,6 +639,7 @@ func toSinkRow(sk Sink) (sinkRow, error) {
 		InfluxVersion: sk.InfluxVersion,
 		Org:           sk.Org,
 		DB:            sk.DB,
+		RP:            sk.RP,
 		Username:      sk.Username,
 		Password:      sk.Password,
 		Token:         sk.Token,
@@ -658,6 +664,7 @@ func (r sinkRow) sink() (Sink, error) {
 		InfluxVersion: r.InfluxVersion,
 		Org:           r.Org,
 		DB:            r.DB,
+		RP:            r.RP,
 		Username:      r.Username,
 		Password:      r.Password,
 		Token:         r.Token,

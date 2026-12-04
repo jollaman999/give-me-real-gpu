@@ -230,6 +230,35 @@ func TestSinks(t *testing.T) {
 	wantError(t, code, body, http.StatusNotFound, "sink not found", "")
 }
 
+func TestSinkRetentionPolicy(t *testing.T) {
+	e, _ := newServer(t, nil)
+
+	code, body := do(t, e, http.MethodPost, "/api/v1/sinks", `{"name":"site-a","type":"influxdb",
+		"url":"http://192.0.2.10:8086","db":"cmp","rp":"rt","credential_id":"`+credID+`","enabled":true}`)
+	if code != http.StatusCreated {
+		t.Fatalf("POST %d %s", code, body)
+	}
+	var a map[string]any
+	decodeJSON(t, body, &a)
+	if a["influx_version"] != "v1" || a["db"] != "cmp" || a["rp"] != "rt" {
+		t.Errorf("created %v", a)
+	}
+	path := "/api/v1/sinks/" + strconv.Itoa(int(a["id"].(float64)))
+
+	// A PUT without rp keeps the stored one.
+	code, body = do(t, e, http.MethodPut, path, `{"enabled":false}`)
+	if code != http.StatusOK {
+		t.Fatalf("PUT %d %s", code, body)
+	}
+	decodeJSON(t, body, &a)
+	if a["rp"] != "rt" || a["enabled"] != false {
+		t.Errorf("after PUT %v", a)
+	}
+
+	code, body = do(t, e, http.MethodPut, path, `{"influx_version":"v2","org":"o","db":"cmp/rt","token":"`+sinkToken+`"}`)
+	wantError(t, code, body, http.StatusBadRequest, "validation failed", "rp is only used by influxdb v1")
+}
+
 func TestSinksInfluxVersions(t *testing.T) {
 	e, st := newServer(t, nil)
 

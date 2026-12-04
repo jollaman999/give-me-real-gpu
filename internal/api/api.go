@@ -93,6 +93,7 @@ type sinkOut struct {
 	InfluxVersion string          `json:"influx_version"`
 	Org           string          `json:"org"`
 	DB            string          `json:"db"`
+	RP            string          `json:"rp"`
 	Username      string          `json:"username"`
 	PasswordSet   bool            `json:"password_set"`
 	TokenSet      bool            `json:"token_set"`
@@ -112,6 +113,7 @@ type sinkIn struct {
 	InfluxVersion string           `json:"influx_version"`
 	Org           string           `json:"org"`
 	DB            string           `json:"db"`
+	RP            string           `json:"rp"`
 	Username      string           `json:"username"`
 	Password      string           `json:"password"`
 	Token         string           `json:"token"`
@@ -259,6 +261,7 @@ func (h *handler) updateSink(c *echo.Context) error {
 		InfluxVersion: cur.InfluxVersion,
 		Org:           cur.Org,
 		DB:            cur.DB,
+		RP:            cur.RP,
 		Username:      cur.Username,
 		CredentialID:  cur.CredentialID,
 		Enabled:       cur.Enabled,
@@ -353,6 +356,7 @@ func (in sinkIn) sink(id uint) store.Sink {
 		InfluxVersion: in.InfluxVersion,
 		Org:           in.Org,
 		DB:            in.DB,
+		RP:            in.RP,
 		Username:      in.Username,
 		Password:      in.Password,
 		Token:         in.Token,
@@ -387,6 +391,7 @@ func toSinkOut(s store.Sink) sinkOut {
 		InfluxVersion: s.InfluxVersion,
 		Org:           s.Org,
 		DB:            s.DB,
+		RP:            s.RP,
 		Username:      s.Username,
 		PasswordSet:   s.Password != "",
 		TokenSet:      s.Token != "",

@@ -101,6 +101,8 @@
   "sinks.org": "Organization",
   "sinks.db": "Database",
   "sinks.bucket": "Bucket",
+  "sinks.rp": "Retention policy",
+  "sinks.rp_hint": "Leave empty to write to the database's default retention policy.",
   "sinks.username": "Username",
   "sinks.secret": "Password",
   "sinks.basic_auth_hint": "Basic authentication. Leave both empty for none.",

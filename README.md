@@ -359,7 +359,7 @@ change with the version.
 
 | InfluxDB version (`influx_version`) | Request | Authentication | Required when enabled |
 |-------------------------------------|---------|----------------|-----------------------|
-| `v1` (default) | `POST <url>/write?db=<db>&precision=ns` | HTTP Basic with the username and password, none when both are empty | `url`, `db`, `credential_id` |
+| `v1` (default) | `POST <url>/write?db=<db>&precision=ns` (plus `&rp=<rp>` when `rp` is set) | HTTP Basic with the username and password, none when both are empty | `url`, `db`, `credential_id` |
 | `v2` | `POST <url>/api/v2/write?org=<org>&bucket=<db>&precision=ns` | `Authorization: Token <token>` | `url`, `org`, `db` (the bucket), `token`, `credential_id` |
 | `v3` | `POST <url>/api/v3/write_lp?db=<db>&precision=nanosecond` | `Authorization: Bearer <token>`, no header when the token is empty | `url`, `db` (the database), `credential_id` |
 
@@ -383,6 +383,7 @@ curl -s -X POST http://localhost:15080/api/v1/sinks \
 | Field (API key) | Where the value comes from |
 |-----------------|----------------------------|
 | Database (`db`) | The database those agents write to (with telegraf, `database` in `[[outputs.influxdb]]`). Required when enabled |
+| Retention policy (`rp`) | The retention policy those agents write to (with telegraf, `retention_policy` in `[[outputs.influxdb]]`). Empty writes to the database's default retention policy. v1 only |
 | Username, Password | An account that can write to the database, such as the agents' account (telegraf `username` and `password`). Leave both empty when authentication is disabled |
 
 #### InfluxDB v2

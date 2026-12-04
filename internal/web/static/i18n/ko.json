@@ -101,6 +101,8 @@
   "sinks.org": "조직(Organization)",
   "sinks.db": "데이터베이스",
   "sinks.bucket": "버킷",
+  "sinks.rp": "보존 정책 (Retention policy)",
+  "sinks.rp_hint": "비워 두면 데이터베이스의 기본 보존 정책에 씁니다.",
   "sinks.username": "사용자 이름",
   "sinks.secret": "비밀번호",
   "sinks.basic_auth_hint": "Basic 인증입니다. 둘 다 비우면 인증 없이 보냅니다.",
