@@ -38,7 +38,7 @@ Ids are derived deterministically from names and stay the same across restarts.
 | emu-pt-02 | PASSTHROUGH | A100-PCIE-40GB x4 | 4 |
 | emu-bw-01 | VGPU | RTX PRO 6000 Blackwell Server Edition x2, DC-24Q (up to 4 per GPU) | 0, 2 (first GPU unassigned) |
 
-emu-bw-01 copies a field server (AMD Turin class) whose PCI segments put its two GPUs on the same bus in domains 0000 and 0001:
+emu-bw-01 copies a field server (Dell PowerEdge R770 class, two-socket Intel Xeon 6) whose PCI segments put its two GPUs on the same bus in domains 0000 and 0001:
 GPU 0 is `00000000:42:00.0` (host_bdf `42:00.0`) and GPU 1 is `00000001:42:00.0` (host_bdf `0001:42:00.0`).
 
 With passthrough only one VM can use a GPU (a physical constraint). Every name has the `emu-` prefix so it stands apart from real nodes.

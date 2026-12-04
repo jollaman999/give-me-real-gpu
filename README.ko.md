@@ -38,7 +38,7 @@ id 는 이름에서 결정적으로 만들어지므로 재시작해도 바뀌지
 | emu-pt-02 | PASSTHROUGH | A100-PCIE-40GB x4 | 4 |
 | emu-bw-01 | VGPU | RTX PRO 6000 Blackwell Server Edition x2, DC-24Q (GPU 당 최대 4개) | 0, 2 (첫 GPU 는 미할당) |
 
-emu-bw-01 은 PCI segment 가 둘로 나뉘어 같은 bus 의 GPU 두 장이 domain 0000 과 0001 에 하나씩 있는 현장 서버(AMD Turin 류)를 흉내 냅니다.
+emu-bw-01 은 PCI segment 가 둘로 나뉘어 같은 bus 의 GPU 두 장이 domain 0000 과 0001 에 하나씩 있는 현장 서버(Dell PowerEdge R770 류, Intel Xeon 6 2소켓)를 흉내 냅니다.
 GPU 0 은 `00000000:42:00.0`(host_bdf `42:00.0`), GPU 1 은 `00000001:42:00.0`(host_bdf `0001:42:00.0`)입니다.
 
 passthrough 에서는 GPU 하나를 VM 하나만 쓸 수 있습니다(물리적 제약). 모든 이름에 `emu-` 접두사를 붙여 실제 노드와 구분됩니다.
