@@ -840,7 +840,7 @@
       save_failed: "Save failed: {error}",
       revert_confirm: "Discard unsaved changes and reload the saved topology?",
       reverted: "Reloaded the saved topology",
-      reset_confirm: "Replace the saved topology with the six-node default? This saves immediately.",
+      reset_confirm: "Replace the saved topology with the seven-node default? This saves immediately.",
       reset_done: "Topology reset to the default",
       leave_confirm: "The topology has unsaved changes."
     },
@@ -982,7 +982,7 @@
       save_failed: "저장 실패: {error}",
       revert_confirm: "저장 안 한 변경을 버리고 저장된 토폴로지를 다시 불러올까요?",
       reverted: "저장된 토폴로지를 다시 불러왔습니다",
-      reset_confirm: "저장된 토폴로지를 6노드 기본값으로 바꿀까요? 바로 저장됩니다.",
+      reset_confirm: "저장된 토폴로지를 7노드 기본값으로 바꿀까요? 바로 저장됩니다.",
       reset_done: "토폴로지를 기본값으로 되돌렸습니다",
       leave_confirm: "토폴로지에 저장 안 한 변경이 있습니다."
     }

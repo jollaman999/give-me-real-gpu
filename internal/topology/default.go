@@ -118,6 +118,7 @@ type migPlan struct {
 }
 
 // nodeSpec is one node of the default topology.
+// buses holds the PCI bus of each GPU, with the domain in front when it is not 0 ("0001:42").
 // VGPU and PASSTHROUGH nodes use vmCounts (VMs per GPU), MIG nodes use mig (a plan per GPU).
 type nodeSpec struct {
 	hostname string
@@ -181,6 +182,19 @@ var defaultNodes = []nodeSpec{
 		model: modelA100PCIE40, buses: []string{"18", "2a", "3a", "5d"},
 		flavor: "emu-pt-a100", vmCounts: []int{1, 1, 1, 1},
 	},
+	{
+		hostname: "emu-bw-01", short: "bw01", mode: ModeVGPU,
+		vcpus: 128, memoryMB: 1048576, localGB: 3576,
+		model: modelRTXPro6000BW, buses: []string{"42", "0001:42"},
+		profile: &VGPUProfile{"NVIDIA RTX Pro 6000 Blackwell DC-24Q", "nvidia-1180", 24576, 4, 0},
+		flavor:  "emu-vgpu-rtxpro6000-24q", vmCounts: []int{0, 2},
+	},
+}
+
+// busAddr returns the nvidia-smi bus_id and the host_bdf of device 0 function 0 on a nodeSpec bus.
+func busAddr(bus string) (busID, hostBDF string) {
+	dom, bdf, _ := splitPCI(bus + ":00.0")
+	return pciBusID(dom, bdf), pciHostBDF(dom, bdf)
 }
 
 // defaultFlavors returns the GPU flavors. MIG flavors select the instance size through a trait.
@@ -204,6 +218,7 @@ func defaultFlavors() []*Flavor {
 	return []*Flavor{
 		mk("emu-vgpu-a10-4q", 8, 32768, 100, vgpu("CUSTOM_NVIDIA_A10_4Q")),
 		mk("emu-vgpu-t4-4q", 4, 16384, 80, vgpu("CUSTOM_GRID_T4_4Q")),
+		mk("emu-vgpu-rtxpro6000-24q", 8, 65536, 200, vgpu("CUSTOM_NVIDIA_RTX_PRO_6000_BLACKWELL_DC_24Q")),
 		mk("emu-mig-1g", 8, 32768, 100, vgpu("CUSTOM_MIG_1G_10GB")),
 		mk("emu-mig-2g", 16, 65536, 200, vgpu("CUSTOM_MIG_2G_20GB")),
 		mk("emu-mig-3g", 24, 131072, 300, vgpu("CUSTOM_MIG_3G_40GB")),
@@ -213,7 +228,7 @@ func defaultFlavors() []*Flavor {
 	}
 }
 
-// Default builds the six-node default topology from the design document.
+// Default builds the seven-node default topology from the design document.
 // Every id is derived deterministically from names, so repeated calls return identical values.
 func Default() *Topology {
 	t := &Topology{
@@ -275,11 +290,12 @@ func Default() *Topology {
 			h.CUDAVersion = hostCUDA
 		}
 		for gi, bus := range n.buses {
+			busID, hostBDF := busAddr(bus)
 			g := &GPU{
 				Index:     gi,
 				UUID:      "GPU-" + StableUUID("gpu", n.hostname, strconv.Itoa(gi)),
-				BusID:     "00000000:" + strings.ToUpper(bus) + ":00.0",
-				HostBDF:   strings.ToLower(bus) + ":00.0",
+				BusID:     busID,
+				HostBDF:   hostBDF,
 				ModelName: n.model.name,
 				DeviceID:  n.model.deviceID,
 				MemoryMiB: n.model.memoryMiB,

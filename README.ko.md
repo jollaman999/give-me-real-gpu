@@ -36,6 +36,10 @@ id 는 이름에서 결정적으로 만들어지므로 재시작해도 바뀌지
 | emu-mig-02 | MIG | H100 80GB HBM3 x2 | 1g.10gb x7, 3g.40gb x2 |
 | emu-pt-01 | PASSTHROUGH | L40S x4 | 3 (GPU 하나는 미할당) |
 | emu-pt-02 | PASSTHROUGH | A100-PCIE-40GB x4 | 4 |
+| emu-bw-01 | VGPU | RTX PRO 6000 Blackwell Server Edition x2, DC-24Q (GPU 당 최대 4개) | 0, 2 (첫 GPU 는 미할당) |
+
+emu-bw-01 은 PCI segment 가 둘로 나뉘어 같은 bus 의 GPU 두 장이 domain 0000 과 0001 에 하나씩 있는 현장 서버(AMD Turin 류)를 흉내 냅니다.
+GPU 0 은 `00000000:42:00.0`(host_bdf `42:00.0`), GPU 1 은 `00000001:42:00.0`(host_bdf `0001:42:00.0`)입니다.
 
 passthrough 에서는 GPU 하나를 VM 하나만 쓸 수 있습니다(물리적 제약). 모든 이름에 `emu-` 접두사를 붙여 실제 노드와 구분됩니다.
 기본 노드는 저마다 GPU 유형 하나만 쓰지만, GPU 마다 유형을 따로 정해 한 노드에 섞을 수도 있습니다([토폴로지 직접 만들기](#토폴로지-직접-만들기) 참고).
@@ -95,8 +99,8 @@ passthrough GPU 는 vfio-pci 에 묶여 보이지 않으므로, passthrough GPU 
 | `processes` | 모든 에이전트 | 매번 | - | `blocked`, `dead`, `idle`, `running`, `sleeping`, `stopped`, `total`, `unknown`, `zombies`, `server_time` (i) |
 | `procstat` | 모든 에이전트, 프로세스 5개씩 | 60초 | `process_name`, `user`, `filter=exclude_empty_cmdline` | `cpu_usage`, `memory_usage` (f), `server_time` (i) |
 
-기본 토폴로지(hypervisor 6대와 VM 45대, 에이전트 51개)에서 수집 1회는 2032줄이고, 60초 경계에서는 2378줄,
-5분 경계에서는 2416줄이며 여기에 XID 행이 더해집니다. 그중 1600줄 가량이 `cpu` 행입니다.
+기본 토폴로지(hypervisor 7대와 VM 47대, 에이전트 54개)에서 수집 1회는 2204줄이고, 60초 경계에서는 2571줄,
+5분 경계에서는 2611줄이며 여기에 XID 행이 더해집니다. 그중 1800줄 가량이 `cpu` 행입니다.
 값은 시드를 준 랜덤 워크입니다(sink 마다 `seed + sink id`, 개체마다 따로 난수원을 씁니다). GPU 부하가
 온도·전력·클럭과 VM 의 cpu 부하를 끌고 가며, 누적 카운터(`diskio`, `net` 의 bytes·packets, `uptime`)는 늘기만 합니다.
 MIG instance 하나를 나눠 쓰는 VM 들은 그 instance 를 시간으로 나눕니다. 부하 합이 100 을 넘으면 저마다 비율대로 줄고,
@@ -184,7 +188,7 @@ hostmetrics receiver 와 NVIDIA GPU receiver(nvidia-smi, 커널 로그, NVML GPM
 - passthrough VM: 물리 GPU 를 보드 필드까지 모두 봅니다.
 - `guest_driver_version` 이 없는 VM 은 GPU 를 보지 못합니다.
 
-기본 토폴로지에서 수집 1회는 데이터 포인트 2만 4천 개 가량이고 그 절반이 `system.cpu.time` 입니다.
+기본 토폴로지에서 수집 1회는 데이터 포인트 2만 6천 개 가량이고 그 절반이 `system.cpu.time` 입니다.
 값도 시드를 준 랜덤 워크이고(sink 마다 `seed + sink id`), XID 는 같은 `xid_rate` 와 코드를 씁니다.
 `-once` 는 지표 이름별 데이터 포인트 수를 출력합니다([명령줄](#명령줄) 참고).
 
@@ -242,8 +246,8 @@ hostmetrics receiver 와 NVIDIA GPU receiver(nvidia-smi, 커널 로그, NVML GPM
    로그에는 쓸 때마다 한 줄이 남습니다.
 
    ```
-   level=INFO msg="sink write" sink=site-a type=influxdb lines=2032 elapsed=15ms
-   level=INFO msg="sink write" sink=site-b type=otlp lines=24303 elapsed=89ms
+   level=INFO msg="sink write" sink=site-a type=influxdb lines=2204 elapsed=15ms
+   level=INFO msg="sink write" sink=site-b type=otlp lines=26157 elapsed=89ms
    ```
 
 실제로 쓰기 전에 무엇이 나가는지 보려면 일반 탭의 **드라이런** 을 켭니다. 루프는 계속 돌고 줄 수만 로그로 남깁니다.
@@ -551,7 +555,7 @@ system.uptime  node_id=1a011d3e-2c7f-52df-b57c-ef644f3bc056
 
 ## 토폴로지 직접 만들기
 
-토폴로지(노드, GPU, VM, flavor, 프로젝트, 사용자)는 DB 에 저장됩니다. 처음 시작할 때 기본 6노드를 저장합니다.
+토폴로지(노드, GPU, VM, flavor, 프로젝트, 사용자)는 DB 에 저장됩니다. 처음 시작할 때 기본 7노드를 저장합니다.
 설정 화면의 **토폴로지** 탭에서 고치며, 저장하면 가짜 OpenStack API 와 모든 sink 에 바로 반영됩니다.
 
 탭에는 **편집기**, **JSON**, **Entity ID** 세 가지 보기가 있습니다.
@@ -596,7 +600,7 @@ system.uptime  node_id=1a011d3e-2c7f-52df-b57c-ef644f3bc056
 - 비워 둔 id, uuid, 주소, bus id, 드라이버 버전, flavor 는 기본 토폴로지와 같은 결정적 규칙으로 채웁니다
   (hypervisor IP 는 `192.0.2.0/24`, VM IP 는 `198.51.100.0/24` 와 `203.0.113.0/24` 에서). 직접 넣은 값은 그대로 둡니다.
 - 문제는 해당 노드, GPU, VM 옆에 나옵니다. 문제가 있으면 **저장** 이 거부됩니다.
-  **되돌리기** 는 저장된 토폴로지를 다시 불러오고, **기본값으로** 는 저장된 토폴로지를 기본 6노드로 바꿔 바로 저장합니다.
+  **되돌리기** 는 저장된 토폴로지를 다시 불러오고, **기본값으로** 는 저장된 토폴로지를 기본 7노드로 바꿔 바로 저장합니다.
 
 편집기가 내놓는 GPU 모델과 쓸 수 있는 유형입니다.
 
@@ -640,13 +644,13 @@ MIG 프로필 가운데에는 차지하는 slice 와 별도로 GPU 하나에 만
 
 A100·H100 에는 이런 수가 없고 slice 수만 봅니다.
 
-RTX PRO 6000 Blackwell 은 이 목록에만 있고 기본 토폴로지에는 들어 있지 않습니다. 이름, PCI device id(2bb5), 메모리,
+RTX PRO 6000 Blackwell 은 기본 토폴로지에서 emu-bw-01 에만 DC-24Q vGPU 로 들어 있습니다. 이름, PCI device id(2bb5), 메모리,
 VBIOS, 아키텍처, 2g.48gb 의 메모리와 GI ID(1, 2), vGPU 이름의 형식은 실제 장비에서 받아 둔 nvidia-smi 출력에서 가져왔습니다.
 vGPU 크기와 최대 수는 이 보드에 대한 NVIDIA 의 vGPU 타입 표를, time-sliced MIG-backed vGPU 종류의 크기·최대 수·인스턴스당 VM 수는
 NVIDIA AI Enterprise 의 이 보드 MIG-backed vGPU 표를 따릅니다. 1g.24gb 와 4g.96gb 의 메모리, 1g.24gb 의
 GI ID(3~6)는 추정값이고, mdev 타입 번호(`nvidia-NNN`)는 다른 모델과 마찬가지로 지어낸 값입니다.
 
-B200(HGX B200 180GB)도 이 목록에만 있고, 실제 장비에서 잰 값은 하나도 없습니다. vGPU 종류와 그 메모리·최대 수, MIG
+B200(HGX B200 180GB)은 이 목록에만 있고, 실제 장비에서 잰 값은 하나도 없습니다. vGPU 종류와 그 메모리·최대 수, MIG
 프로필과 GPU 하나에 만들 수 있는 수는 NVIDIA AI Enterprise 의 이 보드 Blackwell vGPU 표를 따릅니다. PCI device id(2901),
 메모리(184320 MiB), vGPU 이름의 형식, MIG 프로필마다의 메모리, GI ID 순서(A100 과 같은 배치), 지표의 전력 한도와
 클럭(공개된 보드 사양에서)은 추정값이고, VBIOS 와 mdev 타입 번호는 지어낸 값입니다.

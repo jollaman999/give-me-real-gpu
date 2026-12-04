@@ -204,7 +204,7 @@ func TestBlackwellCatalog(t *testing.T) {
 	for _, p := range bw.VGPUProfiles {
 		vgpu = append(vgpu, strings.TrimPrefix(p.Name, "NVIDIA RTX Pro 6000 Blackwell ")+"/"+p.Flavor)
 	}
-	want := "DC-24Q/emu-vgpu-rtx-pro-6000-blackwell-dc-24q,DC-8Q/emu-vgpu-rtx-pro-6000-blackwell-dc-8q," +
+	want := "DC-24Q/emu-vgpu-rtxpro6000-24q,DC-8Q/emu-vgpu-rtx-pro-6000-blackwell-dc-8q," +
 		"DC-12Q/emu-vgpu-rtx-pro-6000-blackwell-dc-12q,DC-16Q/emu-vgpu-rtx-pro-6000-blackwell-dc-16q," +
 		"DC-32Q/emu-vgpu-rtx-pro-6000-blackwell-dc-32q,DC-48Q/emu-vgpu-rtx-pro-6000-blackwell-dc-48q," +
 		"DC-96Q/emu-vgpu-rtx-pro-6000-blackwell-dc-96q," +
@@ -260,11 +260,6 @@ func TestBlackwellCatalog(t *testing.T) {
 	}
 	if _, ok := catalogMIG[bw.Name]; !ok {
 		t.Error("Blackwell MIG kinds missing")
-	}
-	for _, n := range defaultNodes {
-		if n.model.name == bw.Name {
-			t.Errorf("default node %s uses the catalog-only model", n.hostname)
-		}
 	}
 }
 
@@ -351,7 +346,7 @@ func TestBlackwellFillFlavors(t *testing.T) {
 	}
 	q1, g1, a1 := h.GPUs[0].VMs[0], h.GPUs[1].VMs[0], h.GPUs[2].VMs[0]
 	fq, fg, fa := top.FlavorByID(q1.FlavorID), top.FlavorByID(g1.FlavorID), top.FlavorByID(a1.FlavorID)
-	if fq == nil || fq.Name != "emu-vgpu-rtx-pro-6000-blackwell-dc-24q" || fq.ExtraSpecs["trait:CUSTOM_NVIDIA_RTX_PRO_6000_BLACKWELL_DC_24Q"] != "required" {
+	if fq == nil || fq.Name != "emu-vgpu-rtxpro6000-24q" || fq.RAMMB != 65536 || fq.ExtraSpecs["trait:CUSTOM_NVIDIA_RTX_PRO_6000_BLACKWELL_DC_24Q"] != "required" {
 		t.Errorf("q1 flavor %+v", fq)
 	}
 	if fg == nil || fg.Name != "emu-mig-1g-24gb" || fg.ExtraSpecs["trait:CUSTOM_MIG_1G_24GB"] != "required" || g1.MIGGPUInstanceID != 3 {

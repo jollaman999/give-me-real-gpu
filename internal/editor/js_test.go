@@ -87,9 +87,10 @@ const fill = (t) => {
   });
   return n;
 };
+const ni = t2.hypervisors.length;
 t2.hypervisors.push({hostname: "emu-pt-03", mode: "PASSTHROUGH", gpus: [{index: 0, vms: [{name: "emu-pt03-g0-1", hypervisor: "emu-pt-03", mode: "PASSTHROUGH"}]}]});
 t2 = fill(t2);
-const nn = () => t2.hypervisors[6], nv = () => t2.hypervisors[6].gpus[0].vms[0];
+const nn = () => t2.hypervisors[ni], nv = () => t2.hypervisors[ni].gpus[0].vms[0];
 h.renameNode(nn(), "emu-pt-01", fromServer.has(nn())); t2 = fill(t2);
 h.renameNode(nn(), "emu-pt-09", fromServer.has(nn())); t2 = fill(t2);
 h.renameVM(nv(), "emu-pt01-g0-1", fromServer.has(nv())); t2 = fill(t2);
@@ -109,8 +110,8 @@ const j = JSON.parse(JSON.stringify(t2));
 j.hypervisors.push(JSON.parse(JSON.stringify(j.hypervisors[0])));
 const set2 = new WeakSet();
 h.markByIDs(j, JSON.parse(process.argv[4]), set2);
-out.jsonMarks = [set2.has(j.hypervisors[1]), set2.has(j.hypervisors[0]), set2.has(j.hypervisors[7]), set2.has(j.hypervisors[6]),
-  set2.has(j.hypervisors[1].gpus[0].vms[0]), set2.has(j.hypervisors[6].gpus[0].vms[0]), set2.has(j.hypervisors[0].gpus[0].vms[0])];
+out.jsonMarks = [set2.has(j.hypervisors[1]), set2.has(j.hypervisors[0]), set2.has(j.hypervisors[ni + 1]), set2.has(j.hypervisors[ni]),
+  set2.has(j.hypervisors[1].gpus[0].vms[0]), set2.has(j.hypervisors[ni].gpus[0].vms[0]), set2.has(j.hypervisors[0].gpus[0].vms[0])];
 console.log(JSON.stringify(out));
 `
 
@@ -156,7 +157,7 @@ func TestTopologyJSHelpers(t *testing.T) {
 		"entity":         topology.EntityID("emu-vgpu-01", ""),
 		"entityKo":       topology.EntityID("노드-1", ""),
 		"entityOverride": "mine",
-		"counts":         map[string]any{"nodes": 6.0, "gpus": 20.0, "vms": 45.0},
+		"counts":         map[string]any{"nodes": 7.0, "gpus": 22.0, "vms": 47.0},
 		"nextVGPU":       "emu-vgpu-03",
 		"nextMIG":        "emu-mig-03",
 		"vmName":         "emu-vgpu01-g3-1",
@@ -195,7 +196,7 @@ func TestTopologyJSHelpers(t *testing.T) {
 			"savedUUID":   def.Hypervisors[4].UUID,
 			"savedGPU":    def.Hypervisors[4].GPUs[0].UUID,
 			"savedVM":     "emu-pt-01-renamed " + def.Hypervisors[4].GPUs[0].VMs[0].ID,
-			"uniqueNodes": 7.0,
+			"uniqueNodes": 8.0,
 		},
 		"jsonMarks": []any{true, false, false, false, true, false, false},
 	}

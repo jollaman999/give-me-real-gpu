@@ -276,6 +276,9 @@ func DefaultCatalog() Catalog {
 	for _, x := range catalogExtraModels {
 		m := add(x.model)
 		for _, p := range x.vgpu {
+			if c.vgpuFlavor(p.Name) != "" {
+				continue
+			}
 			m.VGPUProfiles = append(m.VGPUProfiles, CatalogVGPU{VGPUProfile: p, Flavor: vgpuFlavorName(p.Name)})
 		}
 		addMIG(m)
@@ -672,8 +675,13 @@ func (f *filler) fillBus(h *Hypervisor, g *GPU) {
 			}
 		}
 	}
-	busID := func(bus string) string { return "00000000:" + strings.ToUpper(bus) + ":00.0" }
-	free := func(bus string) bool { return bus != "" && !taken[strings.ToLower(bus)+":00.0"] }
+	free := func(bus string) bool {
+		if bus == "" {
+			return false
+		}
+		_, bdf := busAddr(bus)
+		return !taken[bdf]
+	}
 	bus := defaultBus(h.Hostname, g.Index)
 	if !free(bus) {
 		bus = ""
@@ -692,8 +700,7 @@ func (f *filler) fillBus(h *Hypervisor, g *GPU) {
 	if bus == "" {
 		return
 	}
-	g.BusID = busID(bus)
-	g.HostBDF = strings.ToLower(bus) + ":00.0"
+	g.BusID, g.HostBDF = busAddr(bus)
 }
 
 // splitPCI splits a PCI address into its domain and the lower case "bus:device.function" part.

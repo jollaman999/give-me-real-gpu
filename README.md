@@ -36,6 +36,10 @@ Ids are derived deterministically from names and stay the same across restarts.
 | emu-mig-02 | MIG | H100 80GB HBM3 x2 | 1g.10gb x7, 3g.40gb x2 |
 | emu-pt-01 | PASSTHROUGH | L40S x4 | 3 (one GPU unassigned) |
 | emu-pt-02 | PASSTHROUGH | A100-PCIE-40GB x4 | 4 |
+| emu-bw-01 | VGPU | RTX PRO 6000 Blackwell Server Edition x2, DC-24Q (up to 4 per GPU) | 0, 2 (first GPU unassigned) |
+
+emu-bw-01 copies a field server (AMD Turin class) whose PCI segments put its two GPUs on the same bus in domains 0000 and 0001:
+GPU 0 is `00000000:42:00.0` (host_bdf `42:00.0`) and GPU 1 is `00000001:42:00.0` (host_bdf `0001:42:00.0`).
 
 With passthrough only one VM can use a GPU (a physical constraint). Every name has the `emu-` prefix so it stands apart from real nodes.
 Each default node uses one GPU type, but a node can mix them: each GPU can have its own type (see [Custom topology](#custom-topology)).
@@ -95,8 +99,8 @@ the first collection of each new 60 second or 5 minute slot (the first collectio
 | `processes` | all agents | every | - | `blocked`, `dead`, `idle`, `running`, `sleeping`, `stopped`, `total`, `unknown`, `zombies`, `server_time` (i) |
 | `procstat` | all agents, 5 processes each | 60s | `process_name`, `user`, `filter=exclude_empty_cmdline` | `cpu_usage`, `memory_usage` (f), `server_time` (i) |
 
-With the default topology (6 hypervisors and 45 VMs, so 51 agents) one collection is 2032 lines, 2378 on a 60 second
-boundary and 2416 on a 5 minute boundary, plus any XID rows. About 1600 of them are `cpu` rows.
+With the default topology (7 hypervisors and 47 VMs, so 54 agents) one collection is 2204 lines, 2571 on a 60 second
+boundary and 2611 on a 5 minute boundary, plus any XID rows. About 1800 of them are `cpu` rows.
 Values are seeded random walks (each sink uses `seed + its sink id`, each entity has its own random source), GPU load
 drives temperature, power, clocks and the VM cpu load, and cumulative counters (`diskio`, `net` bytes and packets, `uptime`)
 only increase. VMs that share a MIG instance split it in time: when their load adds up to more than 100 each one is
@@ -184,7 +188,7 @@ Which GPUs an agent sees with nvidia-smi:
 - Passthrough VM: the physical GPU, with every board field.
 - A VM without `guest_driver_version` sees no GPU.
 
-With the default topology one collection is about 24,000 data points, half of them `system.cpu.time`.
+With the default topology one collection is about 26,000 data points, half of them `system.cpu.time`.
 Values are seeded random walks as well (each sink uses `seed + its sink id`), and XIDs use the same `xid_rate` and codes.
 `-once` prints the number of data points per metric name (see [Command line](#command-line)).
 
@@ -244,8 +248,8 @@ Values are seeded random walks as well (each sink uses `seed + its sink id`), an
    The log has a line per write.
 
    ```
-   level=INFO msg="sink write" sink=site-a type=influxdb lines=2032 elapsed=15ms
-   level=INFO msg="sink write" sink=site-b type=otlp lines=24303 elapsed=89ms
+   level=INFO msg="sink write" sink=site-a type=influxdb lines=2204 elapsed=15ms
+   level=INFO msg="sink write" sink=site-b type=otlp lines=26157 elapsed=89ms
    ```
 
 To see what would be sent before writing anything, turn on **Dry run** in General: the loop keeps running and only logs
@@ -557,7 +561,7 @@ backend reserves (`time`, and `_measurement`, `_field`, `_value`, `_start`, `_st
 ## Custom topology
 
 The topology (nodes, GPUs, VMs, flavors, project and user) is stored in the database. The first start stores the
-six-node default. Edit it in the **Topology** tab of the settings UI. A saved topology takes effect at once for the fake
+seven-node default. Edit it in the **Topology** tab of the settings UI. A saved topology takes effect at once for the fake
 OpenStack API and every sink.
 
 The tab has three views: **Editor**, **JSON** and **Entity IDs**.
@@ -605,7 +609,7 @@ The tab has three views: **Editor**, **JSON** and **Entity IDs**.
   rules the default topology uses (hypervisor IPs from `192.0.2.0/24`, VM IPs from `198.51.100.0/24` and `203.0.113.0/24`).
   Values you typed are kept.
 - Problems are shown next to the node, GPU or VM they belong to. **Save** refuses while there are problems.
-  **Revert** reloads the saved topology. **Reset to default** replaces the saved topology with the six-node default and saves it at once.
+  **Revert** reloads the saved topology. **Reset to default** replaces the saved topology with the seven-node default and saves it at once.
 
 GPU models the editor offers, and the types they can be used in:
 
@@ -649,14 +653,14 @@ MIG profile carries one C type that uses the whole instance:
 
 A100 and H100 have no such count; only their slices limit them.
 
-The RTX PRO 6000 Blackwell is in this list only; the default topology does not use it. Its name, PCI device id (2bb5),
+The default topology uses the RTX PRO 6000 Blackwell on emu-bw-01 only, as DC-24Q vGPU. Its name, PCI device id (2bb5),
 memory, VBIOS and architecture, the memory and GI IDs (1, 2) of 2g.48gb and the form of the vGPU names come from a
 captured nvidia-smi output. The vGPU sizes and maximum counts follow NVIDIA's vGPU type table for this board, and those
 of the time-sliced types, with the VMs per instance, follow NVIDIA AI Enterprise's MIG-backed vGPU table for it.
 The memory of 1g.24gb and 4g.96gb and the GI IDs of 1g.24gb (3 to 6) are estimates, and the mdev type numbers
 (`nvidia-NNN`) are made up as for the other models.
 
-The B200 (HGX B200 180GB) is in this list only as well, and none of it is measured on a real node. Its vGPU types, their
+The B200 (HGX B200 180GB) is in this list only, and none of it is measured on a real node. Its vGPU types, their
 memory and maximum counts, and the MIG profiles with their most-per-GPU counts follow NVIDIA AI Enterprise's Blackwell
 vGPU tables for this board. Its PCI device id (2901), memory (184320 MiB), the form of its vGPU names, the memory of each
 MIG profile, the GI ID order (laid out like the A100's) and the power limit and clocks in its metrics (from the public

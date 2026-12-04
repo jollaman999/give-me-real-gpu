@@ -184,8 +184,8 @@ func TestEveryPointHasEntityID(t *testing.T) {
 		}
 		seen[id]++
 	}
-	if len(seen) != len(want) || len(want) != 6+45 {
-		t.Fatalf("entity ids seen %d, want %d (6 hypervisors + 45 VMs)", len(seen), len(want))
+	if len(seen) != len(want) || len(want) != 7+47 {
+		t.Fatalf("entity ids seen %d, want %d (7 hypervisors + 47 VMs)", len(seen), len(want))
 	}
 	t.Logf("%d data points, %d agents", len(pts), len(seen))
 }
@@ -412,8 +412,8 @@ func TestXIDRateDoesNotShiftValues(t *testing.T) {
 		if xids == 0 {
 			t.Fatalf("collection %d: no XID series with XIDRate 1", i)
 		}
-		// Every GPU VM logs one XID per collection: 45 VMs, counted on the hypervisor or the passthrough guest.
-		if want := float64(45 * (i + 1)); total != want {
+		// Every GPU VM logs one XID per collection: 47 VMs, counted on the hypervisor or the passthrough guest.
+		if want := float64(47 * (i + 1)); total != want {
 			t.Fatalf("collection %d: XID count %v, want %v", i, total, want)
 		}
 	}

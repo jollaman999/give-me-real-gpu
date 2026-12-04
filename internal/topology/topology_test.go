@@ -51,6 +51,7 @@ func TestDefaultMatchesDesign(t *testing.T) {
 		"emu-mig-02":  {7, 2},
 		"emu-pt-01":   {1, 1, 1, 0},
 		"emu-pt-02":   {1, 1, 1, 1},
+		"emu-bw-01":   {0, 2},
 	}
 	top := Default()
 	if len(top.Hypervisors) != len(want) {
@@ -68,8 +69,8 @@ func TestDefaultMatchesDesign(t *testing.T) {
 		}
 		t.Logf("%-12s %-11s %d GPUs %d VMs %v", h.Hostname, h.Mode, len(h.GPUs), sum(got), got)
 	}
-	if total != 45 || len(top.AllVMs()) != 45 {
-		t.Errorf("total VMs %d (AllVMs %d), want 45", total, len(top.AllVMs()))
+	if total != 47 || len(top.AllVMs()) != 47 {
+		t.Errorf("total VMs %d (AllVMs %d), want 47", total, len(top.AllVMs()))
 	}
 	t.Logf("total VMs %d", total)
 
@@ -85,6 +86,41 @@ func TestDefaultMatchesDesign(t *testing.T) {
 	if !reflect.DeepEqual(migInst["emu-mig-01"], []int{7, 3, 2, 1}) ||
 		!reflect.DeepEqual(migInst["emu-mig-02"], []int{7, 2}) {
 		t.Errorf("MIG instance counts %v", migInst)
+	}
+}
+
+// emu-bw-01 has its two GPUs on bus 42 of PCI domains 0000 and 0001, and the other nodes stay in domain 0000.
+func TestDefaultPCIDomains(t *testing.T) {
+	top := Default()
+	var got []string
+	for _, h := range top.Hypervisors {
+		for _, g := range h.GPUs {
+			if h.Hostname == "emu-bw-01" {
+				got = append(got, g.BusID+" "+g.HostBDF)
+			} else if !strings.HasPrefix(g.BusID, "00000000:") || strings.Count(g.HostBDF, ":") != 1 {
+				t.Errorf("%s gpu %d: bus_id %q host_bdf %q", h.Hostname, g.Index, g.BusID, g.HostBDF)
+			}
+		}
+	}
+	want := []string{"00000000:42:00.0 42:00.0", "00000001:42:00.0 0001:42:00.0"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("emu-bw-01 addresses %q, want %q", got, want)
+	}
+	h := top.Hypervisors[len(top.Hypervisors)-1]
+	if h.ID != 7 || h.HostIP != "192.0.2.17" || h.Mode != ModeVGPU {
+		t.Errorf("emu-bw-01 id %d host_ip %s mode %s", h.ID, h.HostIP, h.Mode)
+	}
+	for _, g := range h.GPUs {
+		if g.ModelName != modelRTXPro6000BW.name || g.Profile == nil || g.Profile.Type != "nvidia-1180" {
+			t.Errorf("emu-bw-01 gpu %d: %s %+v", g.Index, g.ModelName, g.Profile)
+		}
+	}
+	var names []string
+	for _, vm := range h.GPUs[1].VMs {
+		names = append(names, vm.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"emu-bw01-g1-1", "emu-bw01-g1-2"}) {
+		t.Errorf("emu-bw-01 gpu 1 VMs %v", names)
 	}
 }
 
