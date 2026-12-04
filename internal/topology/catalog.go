@@ -647,24 +647,33 @@ func freeGI(cm *CatalogMIG, used map[int]bool) int {
 func (f *filler) fillBus(h *Hypervisor, g *GPU) {
 	switch {
 	case g.BusID != "" && g.HostBDF == "":
-		if _, rest, ok := strings.Cut(g.BusID, ":"); ok && strings.Count(g.BusID, ":") == 2 {
-			g.HostBDF = strings.ToLower(rest)
+		if dom, bdf, ok := splitPCI(g.BusID); ok {
+			g.HostBDF = pciHostBDF(dom, bdf)
 		}
 		return
 	case g.BusID == "" && g.HostBDF != "":
-		g.BusID = "00000000:" + strings.ToUpper(g.HostBDF)
+		if dom, bdf, ok := splitPCI(g.HostBDF); ok {
+			g.BusID = pciBusID(dom, bdf)
+		} else {
+			g.BusID = "00000000:" + strings.ToUpper(g.HostBDF)
+		}
 		return
 	case g.BusID != "":
 		return
 	}
 	taken := map[string]bool{}
 	for _, o := range h.GPUs {
-		if o != nil && o.BusID != "" {
-			taken[strings.ToLower(o.BusID)] = true
+		if o == nil {
+			continue
+		}
+		for _, a := range []string{o.BusID, o.HostBDF} {
+			if dom, bdf, ok := splitPCI(a); ok {
+				taken[pciHostBDF(dom, bdf)] = true
+			}
 		}
 	}
 	busID := func(bus string) string { return "00000000:" + strings.ToUpper(bus) + ":00.0" }
-	free := func(bus string) bool { return bus != "" && !taken[strings.ToLower(busID(bus))] }
+	free := func(bus string) bool { return bus != "" && !taken[strings.ToLower(bus)+":00.0"] }
 	bus := defaultBus(h.Hostname, g.Index)
 	if !free(bus) {
 		bus = ""
@@ -685,6 +694,43 @@ func (f *filler) fillBus(h *Hypervisor, g *GPU) {
 	}
 	g.BusID = busID(bus)
 	g.HostBDF = strings.ToLower(bus) + ":00.0"
+}
+
+// splitPCI splits a PCI address into its domain and the lower case "bus:device.function" part.
+// It reads the nvidia-smi form "00000001:42:00.0" and the host_bdf forms "42:00.0" and "0001:42:00.0";
+// an address without a domain is in domain 0.
+func splitPCI(s string) (uint64, string, bool) {
+	parts := strings.Split(s, ":")
+	var dom uint64
+	switch len(parts) {
+	case 2:
+	case 3:
+		d, err := strconv.ParseUint(parts[0], 16, 32)
+		if err != nil {
+			return 0, "", false
+		}
+		dom, parts = d, parts[1:]
+	default:
+		return 0, "", false
+	}
+	if parts[0] == "" || parts[1] == "" {
+		return 0, "", false
+	}
+	return dom, strings.ToLower(parts[0] + ":" + parts[1]), true
+}
+
+// pciHostBDF is the host_bdf gpu_vm_mapping.sh prints: "42:00.0" in domain 0, otherwise the domain
+// in at least 4 lower case hex digits in front ("0001:42:00.0", "10000:e1:00.0").
+func pciHostBDF(dom uint64, bdf string) string {
+	if dom == 0 {
+		return bdf
+	}
+	return fmt.Sprintf("%04x:%s", dom, bdf)
+}
+
+// pciBusID is the nvidia-smi pci.bus_id of an address: 8 upper case hex digits of domain ("00000001:42:00.0").
+func pciBusID(dom uint64, bdf string) string {
+	return fmt.Sprintf("%08X:%s", dom, strings.ToUpper(bdf))
 }
 
 func (f *filler) fillVM(h *Hypervisor, g *GPU, k, seq int, vm *VM) {

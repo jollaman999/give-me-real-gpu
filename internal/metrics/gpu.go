@@ -549,8 +549,9 @@ func pickXID(n int) xidKind {
 	return xidKinds[len(xidKinds)-1]
 }
 
-// normBDF converts a PCI address to the form the xid processor joins on:
-// "00000000:3B:00.0" and "PCI:0000:3b:00" both become "0000:3b:00".
+// normBDF converts a PCI address to the form the xid processor joins on, which is how the
+// kernel prints the domain (%04x): "00000000:3B:00.0" and "PCI:0000:3b:00" both become
+// "0000:3b:00", "00000001:42:00.0" becomes "0001:42:00" and "00010000:E1:00.0" "10000:e1:00".
 func normBDF(raw string) string {
 	s := strings.TrimPrefix(strings.ToLower(raw), "pci:")
 	if i := strings.Index(s, "."); i >= 0 {
@@ -560,11 +561,11 @@ func normBDF(raw string) string {
 	if len(parts) < 3 {
 		return ""
 	}
-	dom := parts[0]
-	if len(dom) > 4 {
-		dom = dom[len(dom)-4:]
+	dom, err := strconv.ParseUint(parts[0], 16, 32)
+	if err != nil {
+		return ""
 	}
-	return dom + ":" + parts[1] + ":" + parts[2]
+	return fmt.Sprintf("%04x:%s:%s", dom, parts[1], parts[2])
 }
 
 // guestBusID is the nvidia-smi bus id of the GPU inside the VM ("00000000:00:05.0").

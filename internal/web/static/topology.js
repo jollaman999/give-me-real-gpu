@@ -523,7 +523,8 @@
         arr(h.gpus).forEach(function (g, gi) {
           if (!g) return;
           var gpuHit = (kind === "gpu uuid" && g.uuid === value) ||
-            (kind === "gpu bus_id" && h.hostname + "/" + g.bus_id === value);
+            (kind === "gpu bus_id" && h.hostname + "/" + g.bus_id === value) ||
+            (kind === "gpu host_bdf" && h.hostname + "/" + g.host_bdf === value);
           if (gpuHit) {
             add(out.nodes, hi, msg);
             add(out.gpus, hi + "/" + gi, msg);

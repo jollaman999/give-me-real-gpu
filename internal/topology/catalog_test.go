@@ -301,3 +301,39 @@ func TestFillNil(t *testing.T) {
 		t.Fatalf("hypervisor after nil entries %+v", h)
 	}
 }
+
+func TestFillPCIDomain(t *testing.T) {
+	cases := []struct{ busID, hostBDF, wantBusID, wantHostBDF string }{
+		{"00000000:42:00.0", "", "00000000:42:00.0", "42:00.0"},
+		{"00000001:42:00.0", "", "00000001:42:00.0", "0001:42:00.0"},
+		{"00010000:E1:00.0", "", "00010000:E1:00.0", "10000:e1:00.0"},
+		{"", "42:00.0", "00000000:42:00.0", "42:00.0"},
+		{"", "0001:42:00.0", "00000001:42:00.0", "0001:42:00.0"},
+		{"", "10000:e1:00.0", "00010000:E1:00.0", "10000:e1:00.0"},
+	}
+	for _, c := range cases {
+		g := &GPU{Index: 0, ModelName: "NVIDIA A10", BusID: c.busID, HostBDF: c.hostBDF}
+		top := &Topology{Hypervisors: []*Hypervisor{{Hostname: "seg", Mode: ModePassthrough, GPUs: []*GPU{g}}}}
+		Fill(top)
+		if g.BusID != c.wantBusID || g.HostBDF != c.wantHostBDF {
+			t.Errorf("bus_id %q host_bdf %q filled to %q %q, want %q %q",
+				c.busID, c.hostBDF, g.BusID, g.HostBDF, c.wantBusID, c.wantHostBDF)
+		}
+	}
+
+	// Same bus in domains 0000 and 0001 on one node is two GPUs, not a duplicate.
+	top := &Topology{Hypervisors: []*Hypervisor{{Hostname: "seg", Mode: ModePassthrough, GPUs: []*GPU{
+		{Index: 0, ModelName: "NVIDIA A10", BusID: "00000000:42:00.0", VMs: []*VM{}},
+		{Index: 1, ModelName: "NVIDIA A10", BusID: "00000001:42:00.0", VMs: []*VM{}},
+		{Index: 2, ModelName: "NVIDIA A10", VMs: []*VM{}},
+		{Index: 3, ModelName: "NVIDIA A10", HostBDF: "18:00.0", VMs: []*VM{}},
+	}}}}
+	Fill(top)
+	if err := top.Validate(); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	// GPU 2 has no address: it must not take bus 18, which the later GPU 3 holds by host_bdf only.
+	if g := top.Hypervisors[0].GPUs[2]; g.BusID != "00000000:2A:00.0" || g.HostBDF != "2a:00.0" {
+		t.Errorf("gpu without an address got %q %q", g.BusID, g.HostBDF)
+	}
+}

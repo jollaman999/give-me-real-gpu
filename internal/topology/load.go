@@ -109,6 +109,16 @@ func (t *Topology) Validate() error {
 			}
 			unique("gpu uuid", g.UUID)
 			unique("gpu bus_id", h.Hostname+"/"+g.BusID)
+			if g.HostBDF != "" {
+				bdf := g.HostBDF
+				if dom, rest, ok := splitPCI(g.HostBDF); ok {
+					bdf = pciHostBDF(dom, rest)
+					if bd, brest, ok := splitPCI(g.BusID); ok && (bd != dom || brest != rest) {
+						fail("%s: bus_id %q and host_bdf %q are different PCI addresses", where, g.BusID, g.HostBDF)
+					}
+				}
+				unique("gpu host_bdf", h.Hostname+"/"+bdf)
+			}
 			t.validateGPU(h, g, where, fail, unique)
 		}
 	}

@@ -62,6 +62,7 @@ const pm2 = h.mapProblems(topo, [
   "duplicate hypervisor id: \"3\"",
   "duplicate gpu uuid: \"" + topo.hypervisors[1].gpus[1].uuid + "\"",
   "duplicate gpu bus_id: \"emu-pt-02/" + pt02.gpus[2].bus_id + "\"",
+  "duplicate gpu host_bdf: \"emu-pt-02/" + pt02.gpus[1].host_bdf + "\"",
   "duplicate vm id: \"" + topo.hypervisors[2].gpus[1].vms[0].id + "\"",
   "duplicate vm instance_name: \"" + top0.gpus[0].vms[1].instance_name + "\"",
   "duplicate vm vgpu_uuid: \"" + top0.gpus[1].vms[0].vgpu_uuid + "\"",
@@ -183,7 +184,7 @@ func TestTopologyJSHelpers(t *testing.T) {
 		"problems2": map[string]any{
 			"global": []any{`duplicate flavor name: "emu-pt-a100"`, `duplicate gpu uuid: "GPU-none"`},
 			"nodes":  []any{"0", "1", "2", "5"},
-			"gpus":   []any{"1/1", "5/2"},
+			"gpus":   []any{"1/1", "5/1", "5/2"},
 			"vms":    []any{"0/0/1", "0/1/0", "2/1/0"},
 		},
 		"rename": map[string]any{

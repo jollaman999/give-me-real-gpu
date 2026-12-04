@@ -346,6 +346,21 @@ func TestValidateRejects(t *testing.T) {
 		{"instance id on a non-MIG node", func(tp *Topology) {
 			findGPU(tp, "emu-pt-01", 0).VMs[0].MIGGPUInstanceID = 0
 		}, "must be -1"},
+		{"duplicate host_bdf", func(tp *Topology) {
+			g := findGPU(tp, "emu-pt-02", 1)
+			g.BusID, g.HostBDF = "", findGPU(tp, "emu-pt-02", 0).HostBDF
+		}, `duplicate gpu host_bdf: "emu-pt-02/`},
+		{"duplicate host_bdf written with domain 0000", func(tp *Topology) {
+			g := findGPU(tp, "emu-pt-02", 1)
+			g.BusID, g.HostBDF = "", "0000:"+findGPU(tp, "emu-pt-02", 0).HostBDF
+		}, `duplicate gpu host_bdf: "emu-pt-02/`},
+		{"bus_id and host_bdf in different domains", func(tp *Topology) {
+			g := findGPU(tp, "emu-pt-02", 1)
+			g.HostBDF = "0001:" + g.HostBDF
+		}, "are different PCI addresses"},
+		{"bus_id and host_bdf on different buses", func(tp *Topology) {
+			findGPU(tp, "emu-pt-02", 1).HostBDF = "01:00.0"
+		}, "are different PCI addresses"},
 	}
 	for _, c := range cases {
 		tp := Default()
