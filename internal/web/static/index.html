@@ -220,6 +220,11 @@
           <label for="s-db" id="s-db-label">Database</label>
           <input id="s-db" name="db" type="text" autocomplete="off" spellcheck="false">
         </div>
+        <div class="field" data-for="influxdb-v1">
+          <label for="s-rp" data-i18n="sinks.rp">Retention policy</label>
+          <input id="s-rp" name="rp" type="text" autocomplete="off" spellcheck="false" placeholder="autogen">
+          <p class="hint" data-i18n="sinks.rp_hint">Leave empty to write to the database's default retention policy.</p>
+        </div>
         <div class="field-row" data-for="influxdb-v1 otlp">
           <div class="field">
             <label for="s-username" data-i18n="sinks.username">Username</label>

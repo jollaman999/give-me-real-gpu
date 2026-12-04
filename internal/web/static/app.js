@@ -159,6 +159,7 @@
       influx_version: influx ? influxVersion(v.influx_version) : "",
       org: variant === "influxdb-v2" ? String(v.org || "").trim() : "",
       db: influx ? String(v.db || "").trim() : "",
+      rp: variant === "influxdb-v1" ? String(v.rp || "").trim() : "",
       username: basic ? String(v.username || "").trim() : "",
       credential_id: influx ? String(v.credential_id || "").trim() : "",
       enabled: !!v.enabled,
@@ -173,7 +174,7 @@
   function sinkValues(s) {
     return {
       name: s.name, type: s.type, url: s.url, influx_version: influxVersion(s.influx_version), org: s.org,
-      db: s.db, username: s.username, credential_id: s.credential_id, enabled: s.enabled, password: "", token: "",
+      db: s.db, rp: s.rp || "", username: s.username, credential_id: s.credential_id, enabled: s.enabled, password: "", token: "",
       tag_rules: (s.tag_rules || []).map(function (r) {
         return { action: r.action, key: r.key || "", new_key: r.new_key || "", value: r.value || "" };
       })
@@ -643,7 +644,7 @@
 
   function openSinkDialog(s) {
     var v = s ? sinkValues(s) : {
-      name: "", type: "influxdb", url: "", influx_version: "v1", org: "", db: "", username: "",
+      name: "", type: "influxdb", url: "", influx_version: "v1", org: "", db: "", rp: "", username: "",
       credential_id: "", enabled: true, password: "", token: "", tag_rules: []
     };
     state.editing = { original: s || null, rules: orderRules(v.tag_rules), keys: null, keysError: false };
@@ -654,6 +655,7 @@
     $("s-influx_version").value = influxVersion(v.influx_version);
     $("s-org").value = v.org || "";
     $("s-db").value = v.db || "";
+    $("s-rp").value = v.rp || "";
     $("s-username").value = v.username || "";
     $("s-password").value = "";
     $("s-token").value = "";
@@ -954,6 +956,7 @@
       influx_version: $("s-influx_version").value,
       org: $("s-org").value,
       db: $("s-db").value,
+      rp: $("s-rp").value,
       username: $("s-username").value,
       password: $("s-password").value,
       token: $("s-token").value,

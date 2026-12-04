@@ -357,7 +357,7 @@ sink 하나가 목적지 하나입니다. 켜진 sink 는 수집할 때마다 �
 
 | InfluxDB 버전 (`influx_version`) | 요청 | 인증 | 켜려면 필요한 것 |
 |----------------------------------|------|------|------------------|
-| `v1` (기본) | `POST <url>/write?db=<db>&precision=ns` | 사용자 이름·비밀번호로 HTTP Basic, 둘 다 비면 인증 없음 | `url`, `db`, `credential_id` |
+| `v1` (기본) | `POST <url>/write?db=<db>&precision=ns` (`rp` 를 적으면 `&rp=<rp>` 를 더함) | 사용자 이름·비밀번호로 HTTP Basic, 둘 다 비면 인증 없음 | `url`, `db`, `credential_id` |
 | `v2` | `POST <url>/api/v2/write?org=<org>&bucket=<db>&precision=ns` | `Authorization: Token <token>` | `url`, `org`, `db`(버킷), `token`, `credential_id` |
 | `v3` | `POST <url>/api/v3/write_lp?db=<db>&precision=nanosecond` | `Authorization: Bearer <token>`, 토큰이 비면 헤더 없음 | `url`, `db`(데이터베이스), `credential_id` |
 
@@ -381,6 +381,7 @@ curl -s -X POST http://localhost:15080/api/v1/sinks \
 | 항목 (API 키) | 어디서 가져오나 |
 |---------------|-----------------|
 | 데이터베이스 (`db`) | 그 에이전트가 쓰는 데이터베이스 (telegraf 라면 `[[outputs.influxdb]]` 의 `database`). 켜려면 필요합니다 |
+| 보존 정책 (`rp`) | 그 에이전트가 쓰는 retention policy (telegraf 라면 `[[outputs.influxdb]]` 의 `retention_policy`). 비우면 데이터베이스의 기본 retention policy 에 씁니다. v1 에서만 씁니다 |
 | 사용자 이름, 비밀번호 | 그 데이터베이스에 쓸 수 있는 계정. 에이전트 계정(telegraf 의 `username`, `password`)을 쓰면 됩니다. 인증이 꺼져 있으면 둘 다 비웁니다 |
 
 #### InfluxDB v2
